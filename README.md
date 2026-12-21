@@ -2,6 +2,8 @@
 
 Shared Dart widgets, lifecycle, layouts, navigation and Ascii scenes for Arcane applications using Flutter and Jaspr.
 
+[Guide](https://timezone-llc.github.io/arcane_ui/) · [API reference](https://pub.dev/documentation/arcane_ui/latest/) · [pub.dev](https://pub.dev/packages/arcane_ui)
+
 Build screens from `StatelessWidget` or `StatefulWidget`. Keep a stable `ValueKey` on each editable record. Use `LayoutBuilder` for local width decisions and `ResponsiveGrid` for columns. Import this package in the shared app and choose an adapter in each host.
 
 This preview targets Dart 3.13. Use matching preview versions across the shared app and hosts. The Windows x64 preview was cross-compiled and exercised under Wine. Native Windows and physical phone verification remain open.
@@ -34,5 +36,3 @@ dart pub get
 dart analyze
 dart test
 ```
-
-[Package on pub.dev](https://pub.dev/packages/arcane_ui) · [Arcane UI repositories](https://github.com/TimeZone-LLC/arcane_ui#development)

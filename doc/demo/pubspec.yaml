@@ -1,0 +1,8 @@
+name: arcane_ui_docs_demo
+publish_to: none
+environment:
+  sdk: ^3.13.0
+dependencies:
+  arcane_ui: 0.1.0-beta.1
+  arcane_ui_jaspr: 0.1.0-beta.1
+  jaspr: 0.23.5

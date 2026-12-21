@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="$intro">
+<title>$title · Arcane UI documentation</title>
+<meta property="og:title" content="$title · Arcane UI documentation">
+<meta property="og:description" content="$intro">
+<link rel="icon" href="mark.svg">
+<link rel="canonical" href="https://timezone-llc.github.io/$name/">
+<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<script>try{document.documentElement.dataset.mode=localStorage.getItem('arcane-docs-mode')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body data-current="$name" style="--sky:$sky;--night:$night">
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="top">
+<a href="#navigation" id="open-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="navigation">$i_menu</a>
+<a class="brand" href="../arcane_ui/"><img width="35" height="35" alt="" src="mark.svg">Arcane UI</a>
+<span class="word">Documentation</span>
+<div class="actions">
+<button type="button" id="find" aria-label="Search all guides">$i_search<span>Search guides</span><kbd>/</kbd></button>
+<a class="api" href="$api">API reference $i_out</a>
+<a class="github" href="https://github.com/TimeZone-LLC/$name" aria-label="GitHub repository" title="GitHub repository">
+<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.56v-2.18c-3.24.7-3.92-1.38-3.92-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.4-1.26.74-1.55-2.59-.3-5.3-1.3-5.3-5.76 0-1.27.45-2.31 1.2-3.13-.12-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.3 11.3 0 0 1 5.82 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.61.24 2.79.12 3.09.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.46-5.31 5.75.42.37.79 1.08.79 2.18v3.17c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg></a>
+<button type="button" id="mode" aria-label="Switch color mode">$i_sun$i_moon</button>
+</div>
+</div></header>
+<div class="page">
+<aside id="navigation">
+<div class="nav-title"><strong>Documentation</strong><a href="#main" aria-label="Close navigation">$i_close</a></div>
+<nav aria-label="Package guides"><strong>Packages</strong>$packages</nav>
+<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#main">Overview</a>$sections</nav>
+<nav class="links" aria-label="Package resources"><a href="$api">API reference $i_out</a><a href="https://pub.dev/packages/$name">pub.dev $i_out</a></nav>
+</aside>
+<main id="main">
+<div class="hero">
+<div class="intro">
+<div class="version"><a href="https://pub.dev/packages/$name">$name</a><span>$version</span></div>
+<h1>$title</h1>
+<p>$intro</p>
+<div class="ctas"><a href="#getting-started">Get started $i_arrow</a>$second</div>
+</div>
+<div class="land" aria-hidden="true"></div>
+</div>
+<article>$article</article>
+<footer><a href="https://github.com/TimeZone-LLC/$name/edit/main/doc/guide.md">Edit this guide $i_out</a><a href="#main">Back to top $i_up</a></footer>
+</main>
+</div>
+<dialog id="search" aria-label="Search all guides">
+<div class="field">$i_search<input id="query" type="search" placeholder="Search all seven guides" aria-label="Search all seven guides" autocomplete="off"><button type="button" aria-label="Close search">$i_close</button></div>
+<div id="status" role="status"></div>
+<div id="results"></div>
+</dialog>
+<dialog id="drawer" aria-label="Navigation"></dialog>
+<div role="status" id="feedback"></div>
+<noscript><style>#find,#mode,.copy-btn{display:none}</style></noscript>
+</body>
+</html>

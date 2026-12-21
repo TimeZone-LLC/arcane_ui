@@ -19,5 +19,6 @@ jobs:
         with:
           sdk: '3.13.7'
       - run: dart pub get
+      - run: dart pub get --directory=doc/demo
       - run: dart analyze
       - run: dart test
