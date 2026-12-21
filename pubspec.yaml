@@ -1,13 +1,12 @@
 name: arcane_ui
 description: Shared Dart widgets, lifecycle, layouts, navigation and Ascii scenes for Arcane applications using Flutter and Jaspr.
-repository: https://github.com/TimeZone-LLC/arcane_jaspr/tree/master/packages/arcane_ui
-version: 0.1.0-dev.1
-publish_to: none
+repository: https://github.com/TimeZone-LLC/arcane_jaspr/tree/724140246fb783f50217f9876af8994715e325d1/packages/arcane_ui
+version: 0.1.0-beta.1
 environment:
   sdk: ^3.13.0
 dependencies:
-  arcane_ui_theme: {path: ../arcane_ui_theme}
-  arcane_ui_platform: {path: ../arcane_ui_platform}
+  arcane_ui_theme: ^0.1.0-beta.1
+  arcane_ui_platform: ^0.1.0-beta.1
   characters: ^1.4.0
   meta: ^1.16.0
   thumbhash: ^0.1.0+1
