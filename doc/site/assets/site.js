@@ -80,7 +80,9 @@ for (const button of all('.copy-btn')) {
 
 const demo = one('iframe');
 if (demo) addEventListener('message', e => {
-  if (e.origin === location.origin && e.source === demo.contentWindow && e.data?.height > 0) {
+  if (e.origin !== location.origin || e.source !== demo.contentWindow) return;
+  if (e.data?.action === 'search' && !drawer.open && !search.open) openSearch();
+  if (e.data?.height > 0) {
     demo.height = Math.min(900, Math.max(180, Math.ceil(e.data.height) + 2));
   }
 });
@@ -107,6 +109,7 @@ function renderResults() {
       matches.push({label, pkg, title:item.title, href:link.href + (item.id ? '#' + item.id : ''), score});
     }
   }
+  search.scrollTop = 0;
   results.replaceChildren();
   for (const entry of matches.sort((a,b) => b.score-a.score)) {
     const a = document.createElement('a');

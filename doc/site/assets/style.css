@@ -106,8 +106,8 @@ dialog{position:fixed;z-index:10;padding:0;color:var(--body);background:var(--ba
 dialog::backdrop{background:rgb(17 15 34/.5)}
 #drawer{margin:0 auto 0 0;max-height:none;height:100dvh;width:min(86vw,22rem);border:0}
 body:has(dialog[open]){overflow:hidden}
-#search{margin:10vh auto auto;width:min(40rem,94vw);border-radius:.8rem;max-height:80dvh}
-.field{display:flex;align-items:center;gap:.75rem;padding:.55rem .85rem;border-bottom:1px solid var(--rule)}
+#search{margin:10vh auto auto;width:min(40rem,94vw);border-radius:.8rem;max-height:80dvh;scroll-padding-top:4.5rem}
+.field{position:sticky;top:0;z-index:1;background:var(--base);display:flex;align-items:center;gap:.75rem;padding:.55rem .85rem;border-bottom:1px solid var(--rule)}
 .field input{min-width:0;flex:1;min-height:44px;padding:0;outline:none}
 .field:focus-within{border-color:var(--accent)}
 #status{font-size:.83rem;padding:.9rem 1.15rem;color:var(--muted)}
