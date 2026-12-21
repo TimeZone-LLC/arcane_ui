@@ -5,3 +5,34 @@ Shared Dart widgets, lifecycle, layouts, navigation and Ascii scenes for Arcane 
 Build screens from `StatelessWidget` or `StatefulWidget`. Keep a stable `ValueKey` on each editable record. Use `LayoutBuilder` for local width decisions and `ResponsiveGrid` for columns. Import this package in the shared app and choose an adapter in each host.
 
 This preview targets Dart 3.13. Use matching preview versions across the shared app and hosts. The Windows x64 preview was cross-compiled and exercised under Wine. Native Windows and physical phone verification remain open.
+
+## Development
+
+Each package has its own repository. A checkout resolves companion packages from pub.dev.
+
+| Package | Purpose |
+| --- | --- |
+| [arcane_ui_theme](https://github.com/TimeZone-LLC/arcane_ui_theme) | Theme tokens, color, and responsive layout |
+| [arcane_ui_platform](https://github.com/TimeZone-LLC/arcane_ui_platform) | Platform service contracts |
+| [arcane_ui_jaspr](https://github.com/TimeZone-LLC/arcane_ui_jaspr) | Web rendering |
+| [arcane_ui_flutter](https://github.com/TimeZone-LLC/arcane_ui_flutter) | Flutter rendering |
+| [arcane_ui_test](https://github.com/TimeZone-LLC/arcane_ui_test) | Shared testing tools |
+| [arcane_ui_cli](https://github.com/TimeZone-LLC/arcane_ui_cli) | Project creation, builds, and migration |
+
+To start an app with the beta CLI, install Dart and Flutter and run
+
+```sh
+dart pub global activate jaspr_cli 0.23.5
+dart pub global activate arcane_ui_cli 0.1.0-beta.1
+arcane create my_app
+```
+
+Run the package checks from this directory.
+
+```sh
+dart pub get
+dart analyze
+dart test
+```
+
+[Package on pub.dev](https://pub.dev/packages/arcane_ui) · [Arcane UI repositories](https://github.com/TimeZone-LLC/arcane_ui#development)
