@@ -14,10 +14,11 @@ class _ReadingListState extends State<ReadingList> {
   Widget build(BuildContext context) => Column(
     spacing: 16,
     mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.center,
     children: [
       Text(remaining == 0 ? 'All caught up' : 'Unread chapters: $remaining'),
       Wrap(
+        alignment: WrapAlignment.center,
         spacing: 12,
         runSpacing: 12,
         children: [

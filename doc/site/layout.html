@@ -10,9 +10,22 @@
 <link rel="icon" href="mark.svg">
 <link rel="canonical" href="https://timezone-llc.github.io/$name/">
 <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
-<script>try{document.documentElement.dataset.mode=localStorage.getItem('arcane-docs-mode')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch{}</script>
-<link rel="stylesheet" href="style.css">
-<script src="site.js" defer></script>
+<script>
+{
+  const appearance = document.documentElement.dataset;
+  appearance.theme = 'arcane';
+  appearance.mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  try {
+    const theme = localStorage.getItem('arcane-docs-theme');
+    const mode = localStorage.getItem('arcane-docs-mode');
+    if ($theme_keys.includes(theme)) appearance.theme = theme;
+    if (mode === 'light' || mode === 'dark') appearance.mode = mode;
+  } catch {}
+}
+</script>
+<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="themes.css">
+<script src="site.js?v=2" defer></script>
 </head>
 <body data-current="$name" style="--sky:$sky;--night:$night">
 <a class="skip" href="#main">Skip to content</a>
@@ -25,6 +38,12 @@
 <a class="api" href="$api">API reference $i_out</a>
 <a class="github" href="https://github.com/TimeZone-LLC/$name" aria-label="GitHub repository" title="GitHub repository">
 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.56v-2.18c-3.24.7-3.92-1.38-3.92-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.4-1.26.74-1.55-2.59-.3-5.3-1.3-5.3-5.76 0-1.27.45-2.31 1.2-3.13-.12-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.3 11.3 0 0 1 5.82 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.61.24 2.79.12 3.09.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.46-5.31 5.75.42.37.79 1.08.79 2.18v3.17c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg></a>
+<div class="theme">
+<button type="button" id="theme-trigger" aria-label="Choose theme" aria-haspopup="menu" aria-controls="theme-picker" aria-expanded="false">
+$i_palette<span>Arcane</span>$i_chevron
+</button>
+<div id="theme-picker" role="menu" aria-label="Theme" hidden>$theme_options</div>
+</div>
 <button type="button" id="mode" aria-label="Switch color mode">$i_sun$i_moon</button>
 </div>
 </div></header>
@@ -56,6 +75,6 @@
 </dialog>
 <dialog id="drawer" aria-label="Navigation"></dialog>
 <div role="status" id="feedback"></div>
-<noscript><style>#find,#mode,.copy-btn{display:none}</style></noscript>
+<noscript><style>#find,#mode,.theme,.copy-btn{display:none}</style></noscript>
 </body>
 </html>

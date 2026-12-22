@@ -1,0 +1,120 @@
+.theme{position:relative}
+#theme-trigger{gap:.5rem;padding-inline:.75rem;border:1px solid var(--rule);white-space:nowrap}
+#theme-trigger[aria-expanded=true]{background:var(--hover);color:var(--accent)}
+#theme-trigger .chevron{width:1rem}
+#theme-picker{
+  position:absolute;top:calc(100% + .5rem);right:0;z-index:1;width:min(15rem,calc(100vw - 5rem));
+  max-height:calc(100dvh - var(--head) - 1rem);overflow-y:auto;overscroll-behavior:contain;
+  background:var(--base);border:1px solid var(--rule);border-radius:.8rem;padding:.35rem;
+  box-shadow:0 12px 32px #100b291f,0 2px 6px #100b290d;
+}
+#theme-picker button{justify-content:flex-start;width:100%;gap:.75rem;padding-inline:.75rem}
+#theme-picker button:focus-visible{outline-offset:-3px}
+#theme-picker [aria-checked=true]{background:var(--hover);color:var(--accent);font-weight:600}
+#theme-picker .check{margin-left:auto}
+#theme-picker [aria-checked=false] .check{visibility:hidden}
+.swatch{width:1.15rem;height:1.15rem;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);box-shadow:inset 0 0 0 1px #7774}
+@media(max-width:72rem){.word{display:none}}
+@media(max-width:59rem){
+  #theme-trigger{padding:0;border:none}
+  #theme-trigger :is(span,.chevron){display:none}
+}
+@media(max-width:47rem){.actions .api{display:none}}
+@media(max-width:26rem){.actions .github{display:none}}
+
+/* The guides keep one type scale across themes, including the live example. */
+:root[data-theme]:where(:not([data-theme=arcane])){
+  --body:color-mix(in srgb,var(--ink) 80%,var(--base));
+  --rule:color-mix(in srgb,var(--ink) 18%,var(--base));
+  --tint:color-mix(in srgb,var(--accent) 5%,var(--base));
+  --hover:color-mix(in srgb,var(--accent) 11%,var(--base));
+  --cta:var(--accent);--on-cta:var(--base)
+}
+:root[data-theme=shadcn]{
+  --base:#fff;--ink:#18181b;--muted:#52525b;--accent:#202024;--code:#18181b;--radius:12px
+}
+:root[data-theme=shadcn][data-mode=dark]{
+  --base:#101114;--ink:#fafafa;--muted:#b5b7c1;--accent:#fafafa
+}
+:root[data-theme=ascii]{
+  --base:#fffefa;--ink:#182031;--muted:#425e65;--accent:#006b70;--code:#0b171c;--radius:0px
+}
+:root[data-theme=ascii][data-mode=dark]{
+  --base:#050c0c;--ink:#e1fff3;--muted:#93d7c4;--accent:#80ffd4
+}
+:root[data-theme=minimalism]{
+  --base:#f8f7f4;--ink:#262622;--muted:#56564f;--accent:#305848;--code:#1a2723;--radius:0px
+}
+:root[data-theme=minimalism][data-mode=dark]{
+  --base:#101014;--ink:#f5f3ec;--muted:#c0beb6;--accent:#bfddce
+}
+:root[data-theme=neon]{
+  --base:#f9f8ff;--ink:#201339;--muted:#554a70;--accent:#5722b8;--code:#160f31;--radius:18px
+}
+:root[data-theme=neon][data-mode=dark]{
+  --base:#0d0b1e;--ink:#f4eeff;--muted:#c4b5fd;--accent:#5ffbf1
+}
+:root[data-theme=neubrutalism]{
+  --base:#fffdf5;--ink:#101010;--muted:#494949;--accent:#101010;--cta:#ffcf39;
+  --on-cta:#101010;--hover:#ffdf75;--code:#191917;--radius:3px
+}
+:root[data-theme=neubrutalism][data-mode=dark]{
+  --base:#191917;--ink:#fff6dd;--muted:#d9d4be;--accent:#ffcf39;--hover:#473b18
+}
+:root[data-theme=neucomic]{
+  --base:#fffafa;--ink:#221a22;--muted:#60455c;--accent:#982653;--code:#251824;--radius:22px
+}
+:root[data-theme=neucomic][data-mode=dark]{
+  --base:#17191c;--ink:#fff4e4;--muted:#e4bbb4;--accent:#ff998b
+}
+:root[data-theme=win95]{
+  --base:#dedede;--ink:#000;--muted:#333;--accent:#000080;--code:#101433;--radius:0px;
+  --bevel:inset 1px 1px white,inset -1px -1px #151515,inset -2px -2px #808080
+}
+:root[data-theme=win95][data-mode=dark]{
+  --base:#303030;--ink:#fff;--muted:#d2d2d2;--accent:#9ecaff;
+  --bevel:inset 1px 1px #888,inset -1px -1px #000,inset -2px -2px #202020
+}
+:root[data-theme=knowledgebase]{
+  --base:#f5f4ef;--ink:#23211c;--muted:#52514f;--accent:#163c70;--code:#142335;--radius:12px
+}
+:root[data-theme=knowledgebase][data-mode=dark]{
+  --base:#10151e;--ink:#f6f0e2;--muted:#b8c6d9;--accent:#b1d4ff
+}
+[data-theme]:not([data-theme=arcane]) :is(.hero,.snippet,iframe,#theme-picker,#search){
+  border-radius:var(--radius)
+}
+[data-theme]:not([data-theme=arcane]) :is(button,nav a,.actions a,.ctas a,#results a,#open-menu,kbd,:not(pre)>code){
+  border-radius:min(var(--radius),.75rem)
+}
+[data-theme]:not([data-theme=arcane]) .ctas a:first-child{color:var(--on-cta)}
+[data-theme=shadcn] :is(.hero,.ctas a+a){box-shadow:inset 0 0 0 1px var(--rule)}
+[data-theme=shadcn] .ctas a+a{background:var(--base);padding-inline:.35rem}
+[data-theme=ascii] :is(.hero,.snippet,iframe){outline:1px solid var(--accent);outline-offset:-1px}
+[data-theme=ascii] .ctas a:first-child{position:relative}
+[data-theme=ascii] .ctas a:first-child::before,[data-theme=ascii] .ctas a:first-child::after{
+  content:"";position:absolute;inset-block:.65rem;width:4px;border-block:2px solid
+}
+[data-theme=ascii] .ctas a:first-child::before{left:5px;border-left:2px solid}
+[data-theme=ascii] .ctas a:first-child::after{right:5px;border-right:2px solid}
+[data-theme=ascii] pre :is(.k,.kn,.kt,.kd,.kc,.kw,.ow,.nb){color:#80ffd4}
+[data-theme=minimalism] :is(#theme-trigger,#find,iframe){border-color:transparent}
+[data-theme=neon] :is(.hero,.ctas a:first-child,iframe,#theme-picker){
+  box-shadow:0 0 18px color-mix(in srgb,var(--accent) 22%,transparent);
+  outline:1px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:-1px
+}
+:is([data-theme=neubrutalism],[data-theme=neucomic]) :is(.hero,.snippet,iframe,.ctas a:first-child,#theme-trigger,#theme-picker,#search){
+  border:2px solid var(--ink);box-shadow:3px 3px var(--ink)
+}
+:is([data-theme=neubrutalism],[data-theme=neucomic]) :is(.ctas a:first-child,#theme-trigger):active{
+  transform:translate(2px,2px);box-shadow:1px 1px var(--ink);opacity:1
+}
+[data-theme=win95] :is(.ctas a,#theme-trigger,#theme-picker,#find,#search,.hero,iframe){
+  box-shadow:var(--bevel)
+}
+[data-theme=win95] :is(.ctas a+a,#theme-trigger,#theme-picker,#find){background-color:var(--base)}
+[data-theme=win95] :is(.bar,nav a[aria-current=page],#theme-picker [aria-checked=true]){background:#000080;color:#fff}
+[data-theme=win95] .land{animation:none}
+[data-theme=win95] .hero::after{content:"";position:absolute;inset:0;box-shadow:var(--bevel);pointer-events:none}
+[data-theme=knowledgebase] h2{border-top-color:var(--accent)}
+[data-theme=knowledgebase] article a:not(.hash){text-decoration-thickness:1.5px}

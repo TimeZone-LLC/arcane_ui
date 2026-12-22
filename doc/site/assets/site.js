@@ -2,17 +2,93 @@
 const one = selector => document.querySelector(selector);
 const all = selector => [...document.querySelectorAll(selector)];
 const root = document.documentElement;
+const demo = one('iframe');
+const trigger = one('#theme-trigger');
+const picker = one('#theme-picker');
+const options = all('#theme-picker button');
 const mode = one('#mode');
+
+function updateDemo() {
+  const {theme, mode} = root.dataset;
+  demo?.contentWindow?.postMessage({
+    action:'appearance', theme:theme === 'arcane' ? 'shadcn' : theme, mode
+  }, location.origin);
+}
+demo?.addEventListener('load', updateDemo);
+
+function setTheme(option) {
+  root.dataset.theme = option.dataset.value;
+  for (const item of options) item.setAttribute('aria-checked', item === option);
+  trigger.querySelector('span').textContent = option.textContent;
+  trigger.title = 'Choose theme · ' + option.textContent;
+  trigger.setAttribute('aria-label', trigger.title);
+}
 function setMode(value) {
   root.dataset.mode = value;
   mode.title = 'Switch to ' + (value === 'dark' ? 'light' : 'dark') + ' mode';
   mode.setAttribute('aria-label', mode.title);
 }
-setMode(root.dataset.mode || 'light');
+setTheme(options.find(item => item.dataset.value === root.dataset.theme) || options[0]);
+setMode(root.dataset.mode);
+updateDemo();
 mode.onclick = () => {
   setMode(root.dataset.mode === 'dark' ? 'light' : 'dark');
   try { localStorage.setItem('arcane-docs-mode', root.dataset.mode); } catch {}
+  updateDemo();
 };
+
+function focusOption(item) {
+  item.focus({preventScroll:true});
+  // Only scroll the menu. Scrolling its ancestors would move the guide.
+  const bottom = item.offsetTop + item.offsetHeight;
+  if (item.offsetTop < picker.scrollTop) picker.scrollTop = item.offsetTop;
+  else if (bottom > picker.scrollTop + picker.clientHeight) picker.scrollTop = bottom - picker.clientHeight;
+}
+function showPicker() {
+  picker.hidden = false;
+  trigger.setAttribute('aria-expanded', 'true');
+  focusOption(picker.querySelector('[aria-checked=true]'));
+}
+function hidePicker(restoreFocus = false) {
+  picker.hidden = true;
+  trigger.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) trigger.focus({preventScroll:true});
+}
+trigger.onclick = () => picker.hidden ? showPicker() : hidePicker();
+trigger.onkeydown = event => {
+  if (['ArrowDown','ArrowUp'].includes(event.key)) {
+    event.preventDefault();
+    showPicker();
+  }
+};
+picker.onkeydown = event => {
+  const index = options.indexOf(document.activeElement);
+  const last = options.length - 1;
+  const next = {Home:0, End:last, ArrowUp:index ? index-1 : last, ArrowDown:index === last ? 0 : index+1};
+  if (Object.hasOwn(next, event.key)) {
+    event.preventDefault();
+    focusOption(options[next[event.key]]);
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    hidePicker(true);
+  } else if (event.key === 'Tab') {
+    hidePicker(true);
+  }
+};
+for (const option of options) {
+  option.onclick = () => {
+    setTheme(option);
+    hidePicker(true);
+    try { localStorage.setItem('arcane-docs-theme', root.dataset.theme); } catch {}
+    updateDemo();
+  };
+}
+function dismissPicker(event) {
+  if (!picker.hidden && !event.target.closest('.theme')) hidePicker();
+}
+document.addEventListener('pointerdown', dismissPicker);
+document.addEventListener('focusin', dismissPicker);
+window.addEventListener('blur', () => hidePicker());
 
 const menu = one('#open-menu');
 const rail = one('#navigation');
@@ -78,9 +154,9 @@ for (const button of all('.copy-btn')) {
   };
 }
 
-const demo = one('iframe');
 if (demo) addEventListener('message', e => {
   if (e.origin !== location.origin || e.source !== demo.contentWindow) return;
+  if (e.data?.action === 'ready') updateDemo();
   if (e.data?.action === 'search' && !drawer.open && !search.open) openSearch();
   if (e.data?.height > 0) {
     demo.height = Math.min(900, Math.max(180, Math.ceil(e.data.height) + 2));

@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:js_interop';
+
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui_jaspr/arcane_ui_jaspr.dart';
 import 'package:arcane_ui_docs_demo/reading_list.dart';
 import 'package:jaspr/client.dart' as jaspr;
+import 'package:web/web.dart' as web;
 
 void main() {
   jaspr.Jaspr.initializeApp();
@@ -27,20 +31,54 @@ class _PreviewState extends State<Preview> {
     ArcaneTheme.knowledgeBase,
   ];
   int index = 0;
+  bool dark = false;
+  StreamSubscription<web.MessageEvent>? _appearance;
+
+  @override
+  void initState() {
+    final parent = web.window.parent;
+    if (parent == null || parent == web.window) return;
+    final origin = web.window.location.origin;
+    _appearance = web.window.onMessage.listen((event) {
+      if (event.origin != origin || event.source != parent) return;
+      if (event.data.dartify()
+          case {
+            'action': 'appearance',
+            'theme': String theme,
+            'mode': String mode,
+          }
+          when mode == 'light' || mode == 'dark') {
+        final next = styles.indexWhere(
+          (style) => style.name.toLowerCase().replaceAll(' ', '') == theme,
+        );
+        if (next < 0) return;
+        setState(() {
+          index = next;
+          dark = mode == 'dark';
+        });
+      }
+    });
+    parent.postMessage({'action': 'ready'}.jsify(), origin.toJS);
+  }
+
+  @override
+  void dispose() {
+    _appearance?.cancel();
+  }
 
   @override
   Widget build(BuildContext context) => Theme(
-    data: styles[index],
+    data: styles[index].preferences(dark: dark),
     child: Padding(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         spacing: 24,
         children: [
           Wrap(
+            alignment: WrapAlignment.center,
             crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 18,
+            spacing: 12,
             runSpacing: 12,
             children: [
               Button.outline(

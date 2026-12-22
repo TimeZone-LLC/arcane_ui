@@ -26,7 +26,9 @@ Open the address printed by Jaspr. The starter dashboard includes a project form
 
 ## Live example
 
-Press **Mark as read** once, then **Next theme**. The count should stay at two as you cycle through all eight presets. Finish the last two chapters to disable the button. **Reset** starts a fresh list.
+Choose a theme from the palette in the header to apply it to the guides and this example. The default Arcane guide uses ShadCN for the example. The sun or moon button switches light and dark mode.
+
+Press **Mark as read** once, then **Next theme** to change just the example. The count should stay at two as you cycle through all eight presets. Finish the last two chapters to disable the button. **Reset** starts a fresh list.
 
 [DEMO]
 
