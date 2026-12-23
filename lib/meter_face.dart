@@ -708,28 +708,22 @@ class MeterFace extends Skin {
       gap: sliderGap,
       children: [
         if (s.label != null || value != null)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.center,
+          // A long value goes under its label.
+          Wrap(
+            spacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (s.label != null)
-                Flexible(
-                  child: Collection(
-                    children: [
-                      Text(
-                        s.label!,
-                        style: TextStyle(
-                          fontSize: labelText,
-                          fontFamily: font,
-                          height: s.labelHeight ?? line,
-                          letterSpacing: 0,
-                          fontWeight: labelWeight,
-                          color: Color(
-                            locked ? p.mutedForeground : p.foreground,
-                          ),
-                        ),
-                      ),
-                    ],
+                Text(
+                  s.label!,
+                  style: TextStyle(
+                    fontSize: labelText,
+                    fontFamily: font,
+                    height: s.labelHeight ?? line,
+                    letterSpacing: 0,
+                    fontWeight: labelWeight,
+                    color: Color(locked ? p.mutedForeground : p.foreground),
                   ),
                 ),
               if (value != null)

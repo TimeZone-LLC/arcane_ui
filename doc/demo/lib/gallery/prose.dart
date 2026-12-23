@@ -14,7 +14,7 @@ in the shared app and choose an *adapter* in each host. The
 - Keep a stable `ValueKey` on every editable record
 - Read `BoxConstraints` for local width decisions
 
-> The beta targets Dart 3.13.
+> Arcane UI targets Dart 3.13.
 
 ```dart
 void main() => runApp(

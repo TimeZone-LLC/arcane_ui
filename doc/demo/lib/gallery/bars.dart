@@ -422,7 +422,7 @@ List<GallerySpecimen> _bars() => <GallerySpecimen>[
       0,
       (int opened, ValueChanged<int> open) => _stack(<Widget>[
         ArcaneTopAnnouncementBar(
-          message: 'The beta targets Dart 3.13',
+          message: 'Arcane UI targets Dart 3.13',
           ctaText: 'Requirements',
           onCtaClick: () => open(opened + 1),
         ),

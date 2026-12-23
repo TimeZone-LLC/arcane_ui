@@ -359,7 +359,7 @@ List<GallerySpecimen> _surfaces() => <GallerySpecimen>[
       const ArcaneFaqAccordion(
         faqs: <({String answer, String question})>[
           (
-            question: 'Which Dart version does the beta need?',
+            question: 'Which Dart version does Arcane UI need?',
             answer: 'Dart 3.13.',
           ),
           (
