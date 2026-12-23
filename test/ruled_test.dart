@@ -189,10 +189,10 @@ void main() {
           ButtonStyleId.win95 when bar => 2,
           _ => null,
         };
-        final Widget tools = HeaderTools(
-          bar: bar,
-          children: const <Widget>[Text('Share')],
-        ).build(_context(theme));
+        final Widget tools = firstBuild(
+          HeaderTools(bar: bar, children: const <Widget>[Text('Share')]),
+          _context(theme),
+        );
         // The head of a book page already has rules of its own.
         final bool head =
             !bar && theme.controls.buttonStyle == ButtonStyleId.knowledgeBase;
@@ -201,8 +201,8 @@ void main() {
           tools is WithinHead ? tools.child : tools,
           gap == null
               ? isA<ArcaneToolbar>()
-              : isA<Wrap>().having(
-                  (Wrap tools) => tools.spacing,
+              : isA<HeldContent>().having(
+                  (HeldContent held) => (held.child as Wrap).spacing,
                   'spacing',
                   gap,
                 ),

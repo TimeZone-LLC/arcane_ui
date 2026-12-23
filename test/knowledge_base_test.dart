@@ -97,8 +97,11 @@ void main() {
     const ArcaneToolbar tools = ArcaneToolbar(
       children: <Widget>[Button(label: 'Share')],
     );
-    expect(tools.build(themed(_book)), isA<RunningHead>());
-    expect(tools.build(themed(ArcaneTheme.shadcn)), isNot(isA<RunningHead>()));
+    expect(firstBuild(tools, themed(_book)), isA<RunningHead>());
+    expect(
+      firstBuild(tools, themed(ArcaneTheme.shadcn)),
+      isNot(isA<RunningHead>()),
+    );
     for (final Widget head in <Widget>[
       const RunningHead(padding: EdgeInsets.zero, child: tools),
       const Bar(titleText: 'Shelf', child: tools),
@@ -117,7 +120,7 @@ void main() {
       isEmpty,
     );
     expect(
-      tools.build(themed(_book.preferences(highContrast: true))),
+      firstBuild(tools, themed(_book.preferences(highContrast: true))),
       isNot(isA<RunningHead>()),
     );
   });

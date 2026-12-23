@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:arcane_ui/disclosure_face.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/feedback.dart';
+import 'package:arcane_ui/src/held_content.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
@@ -132,6 +133,7 @@ class _DisclosureState extends State<ArcaneDisclosure> {
       widget._accordion,
       widget.variant,
     );
+    final Widget child = HeldContent.wrap(this, widget.child);
     final panel = Collection(
       gap: face == null ? 8 : 0,
       children: [
@@ -152,9 +154,9 @@ class _DisclosureState extends State<ArcaneDisclosure> {
           },
         ),
         if (expanded)
-          face?.content(widget.child, widget.showTreeLines) ??
+          face?.content(child, widget.showTreeLines) ??
               DisclosureContent(
-                child: widget.child,
+                child: child,
                 showTreeLines: widget.showTreeLines,
               ),
       ],
@@ -397,7 +399,8 @@ class _AccordionState extends State<ArcaneAccordion> {
         ],
       ],
     );
-    return face?.frame(rows) ?? rows;
+    final HeldContent held = HeldContent(slot: this, child: rows);
+    return face?.frame(held) ?? held;
   }
 }
 

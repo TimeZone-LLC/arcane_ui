@@ -1,6 +1,7 @@
 import 'package:arcane_ui/sidebar_face.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
+import 'package:arcane_ui/src/held_content.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/skin.dart';
@@ -182,6 +183,7 @@ bool sidebarCollapsed(BuildContext context) =>
     _SidebarScope.of(context)?.collapsed ?? false;
 
 class _SidebarState extends State<ArcaneSidebar> {
+  final Object _header = Object(), _footer = Object();
   late bool collapsed = widget.collapsed;
   @override
   void didUpdateWidget(ArcaneSidebar oldWidget) {
@@ -206,6 +208,14 @@ class _SidebarState extends State<ArcaneSidebar> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
+    final Widget? header = switch (w.header) {
+      final Widget part? => HeldContent.wrap(_header, part),
+      _ => null,
+    };
+    final Widget? footer = switch (w.footer) {
+      final Widget part? => HeldContent.wrap(_footer, part),
+      _ => null,
+    };
     final action = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
     final face = SidebarFace.resolve(context.theme);
     final bool tree = !collapsed && face?.ascii == true;
@@ -245,8 +255,17 @@ class _SidebarState extends State<ArcaneSidebar> {
         last: w.children.lastOrNull,
         inside: true,
         child:
-            face?.panel(w, items, collapsed) ??
-            Collection(gap: 8, children: [?w.header, ...items, ?w.footer]),
+            face?.panel(
+              HeldContent(
+                slot: this,
+                child: Collection(gap: face.gap, children: items),
+              ),
+              header: header,
+              footer: footer,
+              right: w.rightSide,
+              compact: collapsed,
+            ) ??
+            Collection(gap: 8, children: [?header, ...items, ?footer]),
       ),
     );
   }

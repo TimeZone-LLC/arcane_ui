@@ -17,6 +17,7 @@ export 'package:arcane_ui/src/components.dart';
 export 'package:arcane_ui/src/overlay.dart' hide DatePickerControl;
 export 'package:arcane_ui/src/menu.dart';
 export 'package:arcane_ui/src/disclosure.dart';
+export 'package:arcane_ui/src/held_content.dart';
 export 'package:arcane_ui/src/ascii_widgets.dart';
 export 'package:arcane_ui/src/selection.dart'
     hide ComboboxControl, PickerControl;

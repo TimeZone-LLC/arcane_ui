@@ -8,6 +8,7 @@ import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/disclosure.dart';
 import 'package:arcane_ui/src/feedback.dart';
 import 'package:arcane_ui/src/glyph.dart';
+import 'package:arcane_ui/src/held_content.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/layout.dart';
 import 'package:arcane_ui/src/running_head.dart';
@@ -195,7 +196,7 @@ class CardSection extends StatelessWidget {
 
 enum BarBackButtonMode { always, never, auto }
 
-class Bar extends StatelessWidget {
+class Bar extends StatefulWidget {
   final List<Widget> trailing;
   final List<Widget> leading;
   final Widget? child;
@@ -232,7 +233,9 @@ class Bar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  State<Bar> createState() => _BarState();
+
+  Widget _build(BuildContext context, _BarState state) {
     final before = [
       if (backButton != BarBackButtonMode.never && onBack != null)
         Button.ghost(
@@ -281,6 +284,8 @@ class Bar extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.end,
       children: trailing,
     );
+    final Widget middle = HeldContent.wrap(state.title, titleBlock);
+    final HeldContent end = HeldContent(slot: state.tools, child: actions);
     bool bare(Widget tool) => switch (tool) {
       ArcaneGlyph() || IconButton() => true,
       Button() => tool.label == null && tool.child == null,
@@ -319,7 +324,7 @@ class Bar extends StatelessWidget {
               bounds.maxWidth;
     }
 
-    final LayoutBuilder row = LayoutBuilder(
+    final LayoutBuilder layout = LayoutBuilder(
       builder: (_, BoxConstraints bounds) {
         // Tools keep their own width up to this limit, so the title takes
         // the rest and the trailing tools end at the edge.
@@ -342,9 +347,9 @@ class Bar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               if (before.isNotEmpty) tools(tray),
-              Expanded(flex: 2, child: titleBlock),
+              Expanded(flex: 2, child: middle),
               if (trailing.isNotEmpty)
-                trailingExpanded ? Expanded(child: actions) : tools(actions),
+                trailingExpanded ? Expanded(child: end) : tools(end),
             ],
           );
         }
@@ -361,10 +366,10 @@ class Bar extends StatelessWidget {
                 spacing: 10,
                 children: [
                   ...before,
-                  Flexible(child: titleBlock),
+                  Flexible(child: middle),
                 ],
               ),
-              if (trailing.isNotEmpty) actions,
+              if (trailing.isNotEmpty) end,
             ],
           );
         }
@@ -377,18 +382,19 @@ class Bar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Flexible(flex: 0, child: tray),
-                  Expanded(child: titleBlock),
+                  Expanded(child: middle),
                 ],
               )
             else ...[
               if (before.isNotEmpty) tray,
-              titleBlock,
+              middle,
             ],
-            if (trailing.isNotEmpty) actions,
+            if (trailing.isNotEmpty) end,
           ],
         );
       },
     );
+    final HeldContent row = HeldContent(slot: state.row, child: layout);
     // Neubrutalism builds the whole bar as one slab, Win95 as one raised strip,
     // Neon as one panel and Studio as a panel strip over a rule.
     final Widget body = switch (style) {
@@ -468,4 +474,11 @@ class Bar extends StatelessWidget {
       _ => bar,
     };
   }
+}
+
+class _BarState extends State<Bar> {
+  final Object row = Object(), title = Object(), tools = Object();
+
+  @override
+  Widget build(BuildContext context) => widget._build(context, this);
 }

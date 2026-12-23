@@ -14,6 +14,10 @@ BuildContext themed(
   notify: (_) {},
 );
 
+/// The first build of [root].
+Widget firstBuild(StatefulWidget root, BuildContext context) =>
+    StateBinding(root, context, (change) => change()).build();
+
 /// Widgets inside the layout containers of [root], outermost first. Tests
 /// find controls with this instead of depending on the frame of one theme.
 Iterable<Widget> nested(
@@ -41,6 +45,9 @@ Iterable<Widget> built(
       : scopes;
   final Iterable<Widget> inner = switch (root) {
     StatelessWidget() => <Widget>[root.build(context)],
+    Bar() ||
+    ArcaneToolbar() ||
+    HeaderTools() => <Widget>[firstBuild(root as StatefulWidget, context)],
     NavigationAction() => <Widget>[root.button],
     _ => _inner(root, context, const BoxConstraints(maxWidth: 480)),
   };
@@ -65,6 +72,7 @@ Iterable<Widget> _inner(
     Container() => [root.child],
     Align() => [root.child],
     Flexible() => [root.child],
+    HeldContent() => [root.child],
     Positioned() => [root.child],
     Card() => [root.content],
     ControlGroup() => [root.child],

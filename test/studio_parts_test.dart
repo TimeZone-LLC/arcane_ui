@@ -196,13 +196,14 @@ void main() {
   });
 
   test('a toolbar is flat and drops the outlines inside it', () {
-    final Container bar = const ArcaneToolbar(
-      children: <Widget>[Button.outline(label: 'Open')],
-    ).build(context) as Container;
+    final Container bar = firstBuild(
+      const ArcaneToolbar(children: <Widget>[Button.outline(label: 'Open')]),
+      context,
+    ) as Container;
     expect(_box(bar).color, Color(p.card));
     expect(_box(bar).border!.color, Color(p.border));
     expect(_box(bar).boxShadow ?? const <BoxShadow>[], isEmpty);
-    final Wrap tools = bar.child! as Wrap;
+    final Wrap tools = (bar.child! as HeldContent).child as Wrap;
     expect(tools.spacing, 4);
     expect((tools.children.single as Button).variant, ButtonVariant.ghost);
   });

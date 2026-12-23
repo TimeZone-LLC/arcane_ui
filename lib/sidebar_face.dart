@@ -368,7 +368,13 @@ class SidebarFace extends Skin {
     );
   }
 
-  Widget panel(ArcaneSidebar sidebar, List<Widget> items, bool compact) {
+  Widget panel(
+    Widget rows, {
+    required Widget? header,
+    required Widget? footer,
+    required bool right,
+    required bool compact,
+  }) {
     final pad = compact
         ? 2.0
         : classic
@@ -381,23 +387,23 @@ class SidebarFace extends Skin {
     final body = Collection(
       gap: 0,
       children: [
-        if (sidebar.header case final header?) ...[
+        if (header != null) ...[
           _header(header, compact),
           if (!ascii && !classic && !comic)
             Container(height: brutal ? 3 : 1, color: Color(edge)),
         ],
         Padding(
           padding: EdgeInsets.fromLTRB(pad, comic ? 0 : pad, pad, pad),
-          child: Collection(gap: gap, children: items),
+          child: rows,
         ),
-        if (sidebar.footer case final footer? when classic)
+        if (footer != null && classic)
           beveled(
             colors,
             Bevel.band,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: _label(footer, header: false),
           )
-        else if (sidebar.footer case final footer?) ...[
+        else if (footer != null) ...[
           if (brutal || studio)
             Container(height: brutal ? 3 : 1, color: Color(edge)),
           Container(
@@ -432,7 +438,6 @@ class SidebarFace extends Skin {
         child: body,
       );
     }
-    final right = sidebar.rightSide;
     if (classic) {
       final ClassicEdges e = edges;
       Widget line(

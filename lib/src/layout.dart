@@ -7,6 +7,7 @@ import 'package:arcane_ui/src/ascii_widgets.dart';
 import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
+import 'package:arcane_ui/src/held_content.dart';
 import 'package:arcane_ui/src/indicators.dart';
 import 'package:arcane_ui/src/running_head.dart';
 import 'package:arcane_ui/src/runtime.dart';
@@ -133,12 +134,13 @@ class ButtonPanel extends StatelessWidget {
   );
 }
 
-class ArcaneToolbar extends StatelessWidget {
+class ArcaneToolbar extends StatefulWidget {
   final List<Widget> children;
   final MainAxisAlignment mainAxisAlignment;
   final CrossAxisAlignment crossAxisAlignment;
   final double gap;
   final EdgeInsets? padding;
+  final Object? _slot;
 
   const ArcaneToolbar({
     required this.children,
@@ -147,7 +149,17 @@ class ArcaneToolbar extends StatelessWidget {
     this.gap = 8,
     this.padding,
     super.key,
-  });
+  }) : _slot = null;
+
+  /// The toolbar of a header that holds its tools in [slot].
+  const ArcaneToolbar._within(
+    Object slot, {
+    required this.children,
+    required this.mainAxisAlignment,
+  }) : _slot = slot,
+       crossAxisAlignment = CrossAxisAlignment.center,
+       gap = 8,
+       padding = null;
 
   /// The bar has the outline, so its buttons drop theirs.
   static Widget _withoutOutline(Widget child) => switch (child) {
@@ -172,49 +184,60 @@ class ArcaneToolbar extends StatelessWidget {
   };
 
   @override
+  State<ArcaneToolbar> createState() => _ArcaneToolbarState();
+}
+
+class _ArcaneToolbarState extends State<ArcaneToolbar> {
+  @override
   Widget build(BuildContext context) {
     final ArcaneTheme theme = context.theme;
     final bool classic = Skin.covers(theme) && Skin(theme).classic;
     final double space = switch (theme.controls.buttonStyle) {
       ButtonStyleId.win95 when classic => 2,
-      ButtonStyleId.studio => math.min(gap, 4),
-      _ => gap,
+      ButtonStyleId.studio => math.min(widget.gap, 4),
+      _ => widget.gap,
     };
     return _actionSurface(
       theme,
       panel: false,
       bare: WithinHead.of(context),
-      padding: padding,
-      child: Wrap(
-        spacing: space,
-        runSpacing: space,
-        alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
-        crossAxisAlignment: switch (crossAxisAlignment) {
-          CrossAxisAlignment.start => WrapCrossAlignment.start,
-          CrossAxisAlignment.end => WrapCrossAlignment.end,
-          _ => WrapCrossAlignment.center,
-        },
-        children: classic
-            ? [
-                // The ridge a toolbar is dragged by.
-                SizedBox(
-                  width: 7,
-                  height: 24,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(1, 1, 3, 1),
-                    child: beveled(
-                      theme.colors.roles!,
-                      Bevel.band,
-                      child: const SizedBox(width: 1, height: 20),
+      padding: widget.padding,
+      child: HeldContent(
+        slot: widget._slot ?? this,
+        child: Wrap(
+          spacing: space,
+          runSpacing: space,
+          alignment: WrapAlignment.values.byName(widget.mainAxisAlignment.name),
+          crossAxisAlignment: switch (widget.crossAxisAlignment) {
+            CrossAxisAlignment.start => WrapCrossAlignment.start,
+            CrossAxisAlignment.end => WrapCrossAlignment.end,
+            _ => WrapCrossAlignment.center,
+          },
+          children: classic
+              ? [
+                  // The ridge a toolbar is dragged by.
+                  SizedBox(
+                    width: 7,
+                    height: 24,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(1, 1, 3, 1),
+                      child: beveled(
+                        theme.colors.roles!,
+                        Bevel.band,
+                        child: const SizedBox(width: 1, height: 20),
+                      ),
                     ),
                   ),
-                ),
-                ...children,
-              ]
-            : theme.controls.buttonStyle == ButtonStyleId.shadcn ||
-                  theme.controls.buttonStyle == ButtonStyleId.studio
-            ? [for (final child in children) _withoutOutline(child)]
-            : children,
+                  ...widget.children,
+                ]
+              : theme.controls.buttonStyle == ButtonStyleId.shadcn ||
+                    theme.controls.buttonStyle == ButtonStyleId.studio
+              ? [
+                  for (final child in widget.children)
+                    ArcaneToolbar._withoutOutline(child),
+                ]
+              : widget.children,
+        ),
       ),
     );
   }
@@ -223,7 +246,7 @@ class ArcaneToolbar extends StatelessWidget {
 /// Actions of a page header or a [bar]. A header that ends in a rule leaves out
 /// the rules a toolbar would add beside it, and a bar that is a surface of its
 /// own leaves out the frame.
-class HeaderTools extends StatelessWidget {
+class HeaderTools extends StatefulWidget {
   final List<Widget> children;
   final MainAxisAlignment mainAxisAlignment;
   final bool bar;
@@ -275,23 +298,33 @@ class HeaderTools extends StatelessWidget {
   }
 
   @override
+  State<HeaderTools> createState() => _HeaderToolsState();
+}
+
+class _HeaderToolsState extends State<HeaderTools> {
+  @override
   Widget build(BuildContext context) {
     final ArcaneTheme theme = context.theme;
-    final double? gap = _gap(theme);
+    final double? gap = widget._gap(theme);
     if (gap != null) {
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: children,
+      return HeldContent(
+        slot: this,
+        child: Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          alignment: WrapAlignment.values.byName(widget.mainAxisAlignment.name),
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: widget.children,
+        ),
       );
     }
-    final Widget tools = ArcaneToolbar(
-      mainAxisAlignment: mainAxisAlignment,
-      children: children,
+    final Widget tools = ArcaneToolbar._within(
+      this,
+      mainAxisAlignment: widget.mainAxisAlignment,
+      children: widget.children,
     );
-    return !bar && theme.controls.buttonStyle == ButtonStyleId.knowledgeBase
+    return !widget.bar &&
+            theme.controls.buttonStyle == ButtonStyleId.knowledgeBase
         ? WithinHead(child: tools)
         : tools;
   }
