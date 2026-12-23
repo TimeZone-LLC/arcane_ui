@@ -1,0 +1,16 @@
+{
+  "name": "Win95",
+  "swatch": [
+    "#008080",
+    "#000080"
+  ],
+  "preload": "ArcanePixel-400.woff2",
+  "faces": [
+    "ArcanePixel",
+    "ArcanePixelTitle",
+    "ArcanePixelMono"
+  ],
+  "cuts": [
+    "700 1em ArcanePixel"
+  ]
+}

@@ -26,9 +26,9 @@ Open the address printed by Jaspr. The starter dashboard includes a project form
 
 ## Live example
 
-Choose a theme from the palette in the header to apply it to the guides and this example. The default Arcane guide uses ShadCN for the example. The sun or moon button switches light and dark mode.
+Choose a theme in the header to apply it to the guides and the examples on this page. The button beside it switches light and dark mode. All ten themes ship as presets with the library.
 
-Press **Mark as read** once, then **Next theme** to change just the example. The count should stay at two as you cycle through all eight presets. Finish the last two chapters to disable the button. **Reset** starts a fresh list.
+Press **Mark as read** once, then **Next theme** to change just the example. The count should stay at two as you cycle through all ten themes. Finish the last two chapters to disable the button. **Reset** starts a fresh list.
 
 [DEMO]
 
@@ -160,3 +160,9 @@ The [testing guide](../arcane_ui_test/) includes runnable examples for in-memory
 Use the [Jaspr guide](../arcane_ui_jaspr/) for server-rendered pages, browser interaction and hydration. Use the [Flutter guide](../arcane_ui_flutter/) for native startup, device permissions and platform configuration.
 
 Keeping host imports in their own directories lets the same shared package run with the standalone Dart SDK. If a shared screen needs a browser API or native plugin, pass the data through a typed operation and implement the handler in the host that supports it.
+
+## Component gallery
+
+The gallery renders the library’s components with the theme and mode selected in the header. Every control works, so you can compare hover, focus, disabled and invalid states before choosing a preset.
+
+[GALLERY]

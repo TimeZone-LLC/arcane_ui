@@ -1,0 +1,23 @@
+{
+  "name": "Knowledge base",
+  "swatch": [
+    "#1c3f72",
+    "#f4efe3"
+  ],
+  "preload": "SourceSerif4-Regular.woff2",
+  "faces": [
+    "Source Serif 4",
+    "Source Serif 4 Display",
+    "Hack"
+  ],
+  "cuts": [
+    "600 1em \"Source Serif 4\"",
+    "italic 1em \"Source Serif 4\"",
+    "700 1em Hack",
+    "italic 1em Hack"
+  ],
+  "art": {
+    "light": "fbf8f0 efe8d8 d5d6d2 fffdf6 ecd9c4 dcb397 a7b1bd 7b8aa0 54688a 34507b 1c3f72 132848 f3d08c 9a2a22",
+    "dark": "161b26 1f2a3d 34435c ebe4d4 4d4753 8c604c 5d6c85 475771 36455e 29354b 1c2639 0d131d f4cf84 e58a70"
+  }
+}

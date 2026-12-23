@@ -1,0 +1,15 @@
+{
+  "name": "ShadCN",
+  "swatch": [
+    "#171717",
+    "#fafafa"
+  ],
+  "preload": "Inter-400-700.woff2",
+  "faces": [
+    "Inter",
+    "Hack"
+  ],
+  "cuts": [
+    "700 1em Hack"
+  ]
+}

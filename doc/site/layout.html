@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="arcane" data-mode="light" data-guide="$name" style="--guide-sky:$sky;--guide-night:$night">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -9,72 +9,86 @@
 <meta property="og:description" content="$intro">
 <link rel="icon" href="mark.svg">
 <link rel="canonical" href="https://timezone-llc.github.io/$name/">
-<link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="$style_css">
+<link rel="stylesheet" href="$fonts_css">
 <script>
+const themes = $themes;
 {
   const appearance = document.documentElement.dataset;
-  appearance.theme = 'arcane';
-  appearance.mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  if (matchMedia('(prefers-color-scheme: dark)').matches) appearance.mode = 'dark';
   try {
     const theme = localStorage.getItem('arcane-docs-theme');
     const mode = localStorage.getItem('arcane-docs-mode');
-    if ($theme_keys.includes(theme)) appearance.theme = theme;
+    if (Object.hasOwn(themes, theme)) appearance.theme = theme;
     if (mode === 'light' || mode === 'dark') appearance.mode = mode;
   } catch {}
+  // Written by the parser, so the page waits for this sheet and no other.
+  const {css, font} = themes[appearance.theme];
+  document.write('<link rel="preload" href="' + font + '" as="font" type="font/woff2" crossorigin>'
+    + '<link rel="stylesheet" href="' + css + '" data-sheet="' + appearance.theme + '">');
 }
 </script>
-<link rel="stylesheet" href="style.css?v=2">
-<link rel="stylesheet" href="themes.css">
-<script src="site.js?v=2" defer></script>
+<noscript>
+<link rel="preload" href="$arcane_font" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="$arcane_css">
+<style>#find,.copy,.theme-menu,#mode{display:none!important}</style>
+</noscript>
+<script src="$site_js" defer></script>
 </head>
-<body data-current="$name" style="--sky:$sky;--night:$night">
+<body>
 <a class="skip" href="#main">Skip to content</a>
-<header><div class="top">
-<a href="#navigation" id="open-menu" aria-label="Open navigation" aria-expanded="false" aria-controls="navigation">$i_menu</a>
-<a class="brand" href="../arcane_ui/"><img width="35" height="35" alt="" src="mark.svg">Arcane UI</a>
-<span class="word">Documentation</span>
-<div class="actions">
-<button type="button" id="find" aria-label="Search all guides">$i_search<span>Search guides</span><kbd>/</kbd></button>
-<a class="api" href="$api">API reference $i_out</a>
-<a class="github" href="https://github.com/TimeZone-LLC/$name" aria-label="GitHub repository" title="GitHub repository">
-<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.11.8-.25.8-.56v-2.18c-3.24.7-3.92-1.38-3.92-1.38-.53-1.35-1.3-1.7-1.3-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.4-1.26.74-1.55-2.59-.3-5.3-1.3-5.3-5.76 0-1.27.45-2.31 1.2-3.13-.12-.3-.52-1.48.12-3.09 0 0 .98-.31 3.2 1.2a11.3 11.3 0 0 1 5.82 0c2.22-1.51 3.2-1.2 3.2-1.2.64 1.61.24 2.79.12 3.09.75.82 1.2 1.86 1.2 3.13 0 4.47-2.72 5.46-5.31 5.75.42.37.79 1.08.79 2.18v3.17c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg></a>
-<div class="theme">
-<button type="button" id="theme-trigger" aria-label="Choose theme" aria-haspopup="menu" aria-controls="theme-picker" aria-expanded="false">
-$i_palette<span>Arcane</span>$i_chevron
-</button>
-<div id="theme-picker" role="menu" aria-label="Theme" hidden>$theme_options</div>
+<div class="shell">
+$titlebar
+<header class="masthead">
+<a class="menu-button" id="open-menu" href="#navigation" aria-label="Open navigation menu" aria-expanded="false" aria-controls="navigation">$i_menu</a>
+<a class="brand" href="../arcane_ui/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 1 39 36H30L20 16 10 36H1Z"/><path d="M20 23 26 36H14Z"/></svg></span><span class="brand-name">Arcane UI</span></a>
+<span class="masthead-title">Documentation</span>
+<button type="button" class="search-button" id="find" aria-label="Search all guides">$i_search<span class="label">Search guides</span><kbd>/</kbd></button>
+<div class="tools">
+<a class="tool tool-api" href="$api"><span class="label">API reference</span>$i_out</a>
+<a class="tool tool-github" href="https://github.com/TimeZone-LLC/$name" aria-label="GitHub repository" title="GitHub repository">$i_github</a>
+<div class="theme-menu">
+<button type="button" class="tool tool-theme" id="theme-trigger" aria-label="Choose theme" aria-haspopup="menu" aria-controls="theme-picker" aria-expanded="false">$i_palette<span class="label">Arcane</span>$i_chevron</button>
+<div class="theme-list" id="theme-picker" role="menu" aria-label="Theme" hidden>$theme_options</div>
 </div>
-<button type="button" id="mode" aria-label="Switch color mode">$i_sun$i_moon</button>
+<button type="button" class="tool tool-mode" id="mode" aria-label="Switch color mode">$i_sun$i_moon</button>
 </div>
-</div></header>
-<div class="page">
-<aside id="navigation">
-<div class="nav-title"><strong>Documentation</strong><a href="#main" aria-label="Close navigation">$i_close</a></div>
-<nav aria-label="Package guides"><strong>Packages</strong>$packages</nav>
-<nav id="toc" aria-label="On this page"><strong>On this page</strong><a href="#main">Overview</a>$sections</nav>
-<nav class="links" aria-label="Package resources"><a href="$api">API reference $i_out</a><a href="https://pub.dev/packages/$name">pub.dev $i_out</a><a href="https://github.com/TimeZone-LLC/$name">Source code $i_out</a></nav>
-</aside>
-<main id="main">
-<div class="hero">
-<div class="intro">
-<div class="version"><a href="https://pub.dev/packages/$name">$name</a><span>$version</span></div>
-<h1>$title</h1>
-<p>$intro</p>
-<div class="ctas"><a href="#getting-started">Get started $i_arrow</a>$second</div>
+</header>
+<nav class="open-guides" aria-label="Open guides"><ul></ul></nav>
+$menubar
+<div class="rail" id="navigation">
+<div class="rail-head"><strong>Documentation</strong><a class="rail-close" href="#main" aria-label="Close navigation">$i_close</a></div>
+<div class="rail-tabs" role="group" aria-label="Show in navigation"><button type="button" value="guides" aria-pressed="true">Guides</button><button type="button" value="toc" aria-pressed="false">On this page</button></div>
+<nav class="guides" aria-label="Package guides"><details open><summary><span class="label">Packages</span>$i_chevron</summary><ul>$packages</ul></details></nav>
+<nav class="toc" id="toc" aria-label="On this page"><details open><summary><span class="label">On this page</span>$i_chevron</summary><ul><li class="overview"><a href="#top"><span class="label">Overview</span></a></li>$sections</ul></details></nav>
+<nav class="resources" aria-label="Package resources"><details open><summary><span class="label">Resources</span>$i_chevron</summary><ul><li><a href="$api"><span class="label">API reference</span>$i_out</a></li><li><a href="https://pub.dev/packages/$name"><span class="label">pub.dev</span>$i_out</a></li><li><a href="https://github.com/TimeZone-LLC/$name"><span class="label">Source code</span>$i_out</a></li></ul></details></nav>
 </div>
-<div class="land" aria-hidden="true"></div>
-</div>
-<article>$article</article>
-<footer><a href="https://github.com/TimeZone-LLC/$name/edit/main/doc/guide.md">Edit this guide $i_out</a><a href="#main">Back to top $i_up</a></footer>
+<main class="page" id="main">
+<section class="hero" aria-label="Introduction">
+<p class="hero-meta"><a href="https://pub.dev/packages/$name">$name</a><span class="version">$version</span></p>
+<h1 class="hero-title">$title</h1>
+<p class="hero-text">$intro</p>
+<div class="hero-actions"><a class="primary" href="#getting-started">Get started $i_arrow</a>$second</div>
+<div class="hero-art" aria-hidden="true"></div>
+<div class="hero-demo" data-src="$demo"></div>
+</section>
+<article class="article">$article</article>
+<nav class="pager" aria-label="Previous and next guides">$pager</nav>
 </main>
+<footer class="colophon"><a href="https://github.com/TimeZone-LLC/$name/edit/main/doc/guide.md">Edit this guide $i_out</a><a href="#top">Back to top $i_up</a></footer>
+$statusbar
+<div class="launcher">
+<button type="button" class="launcher-button" popovertarget="launcher">$i_menu<span class="label">Start</span></button>
+<nav class="launcher-menu" id="launcher" aria-label="Start" popover><ul>$packages</ul><ul><li><a href="$api">$i_out<span class="label">API reference</span></a></li><li><button type="button" id="launcher-find">$i_search<span class="label">Search guides</span></button></li></ul></nav>
 </div>
-<dialog id="search" aria-label="Search all guides">
-<div class="field">$i_search<input id="query" type="search" placeholder="Search all seven guides" aria-label="Search all seven guides" autocomplete="off"><button type="button" aria-label="Close search">$i_close</button></div>
-<div id="status" role="status"></div>
-<div id="results"></div>
+</div>
+<dialog class="drawer" id="drawer" aria-label="Navigation"></dialog>
+<dialog class="search" id="search" aria-labelledby="search-title">
+<div class="dialog-bar"><h2 class="dialog-title" id="search-title">Search guides</h2><button type="button" class="dialog-close" aria-label="Close search">$i_close</button></div>
+<div class="search-field">$i_search<input id="query" type="search" placeholder="Search all seven guides" aria-label="Search all seven guides" autocomplete="off"></div>
+<p class="search-status" id="status" role="status"></p>
+<ul class="results" id="results"></ul>
 </dialog>
-<dialog id="drawer" aria-label="Navigation"></dialog>
-<div role="status" id="feedback"></div>
-<noscript><style>#find,#mode,.theme,.copy-btn{display:none}</style></noscript>
+<div class="toast" id="feedback" role="status"></div>
 </body>
 </html>

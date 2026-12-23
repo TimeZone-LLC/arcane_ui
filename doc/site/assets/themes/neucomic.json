@@ -1,0 +1,21 @@
+{
+  "name": "NeuComic",
+  "swatch": [
+    "#ff4444",
+    "#ffd23f"
+  ],
+  "preload": "Bangers-400.woff2",
+  "faces": [
+    "Bangers",
+    "ArcaneComic",
+    "Inter",
+    "Hack"
+  ],
+  "cuts": [
+    "700 1em Hack"
+  ],
+  "art": {
+    "light": "a9def0 86cde8 6db9db fffaf0 ffd76b ff8a63 8fbfdb 5b93c0 3a6ca3 29508a 1c3568 121c3c ffd23f ff4444",
+    "dark": "1c2b56 131f42 2b4788 fff1c4 8a3d63 d24b4b 4767ab 35518f 283f75 1c2e5a 131f42 080e20 ffd23f ff5147"
+  }
+}

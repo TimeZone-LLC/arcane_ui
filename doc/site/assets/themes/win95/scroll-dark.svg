@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="16" shape-rendering="crispEdges">
+  <defs>
+    <g id="cap">
+      <path fill="#000" d="M0 0h16v16H0z"/>
+      <path fill="#9da0a4" d="M0 0h15v15H0z"/>
+      <path fill="#1e2025" d="M1 1h14v14H1z"/>
+      <path fill="#3b4049" d="M1 1h13v13H1z"/>
+    </g>
+  </defs>
+  <use href="#cap"/>
+  <use href="#cap" x="16"/>
+  <use href="#cap" x="32"/>
+  <use href="#cap" x="48"/>
+  <g fill="#f4f5f7">
+    <path d="M4 9h7V8h-1V7H9V6H8V5H7v1H6v1H5v1H4z"/>
+    <path d="M20 6h7v1h-1v1h-1v1h-1v1h-1V9h-1V8h-1V7h-1z"/>
+    <path d="M41 4v7h-1v-1h-1V9h-1V8h-1V7h1V6h1V5h1V4z"/>
+    <path d="M54 4v7h1v-1h1V9h1V8h1V7h-1V6h-1V5h-1V4z"/>
+  </g>
+</svg>

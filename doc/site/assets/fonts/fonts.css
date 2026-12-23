@@ -1,0 +1,25 @@
+@font-face{font-family:Inter;src:url(Inter-400-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url(SpaceGrotesk-400-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url(HankenGrotesk-400-700.woff2) format("woff2");font-weight:400 700;font-display:swap}
+@font-face{font-family:Syne;src:url(Syne-700-800.woff2) format("woff2");font-weight:700 800;font-display:swap}
+@font-face{font-family:Bangers;src:url(Bangers-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:ArcaneComic;src:url(ArcaneComic-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:ArcaneCells;src:url(ArcaneCells-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:ArcaneMono;src:url(ArcaneMono-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hack;src:url(Hack-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Hack;src:url(Hack-Italic.woff2) format("woff2");font-style:italic;font-display:swap}
+@font-face{font-family:Hack;src:url(Hack-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:Hack;src:url(Hack-BoldItalic.woff2) format("woff2");font-weight:700;font-style:italic;font-display:swap}
+@font-face{font-family:"Space Mono";src:url(SpaceMono-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Space Mono";src:url(SpaceMono-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:ArcanePixel;src:url(ArcanePixel-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:ArcanePixel;src:url(ArcanePixel-400Italic.woff2) format("woff2");font-style:italic;font-display:swap}
+@font-face{font-family:ArcanePixel;src:url(ArcanePixel-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:ArcanePixelMono;src:url(ArcanePixelMono-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:ArcanePixelMono;src:url(ArcanePixelMono-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:ArcanePixelTitle;src:url(ArcanePixelTitle-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(SourceSerif4-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(SourceSerif4-It.woff2) format("woff2");font-style:italic;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(SourceSerif4-Semibold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Source Serif 4";src:url(SourceSerif4-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Source Serif 4 Display";src:url(SourceSerif4Display-Regular.woff2) format("woff2");font-display:swap}

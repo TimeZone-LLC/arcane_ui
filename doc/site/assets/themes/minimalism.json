@@ -1,0 +1,20 @@
+{
+  "name": "Minimalism",
+  "swatch": [
+    "#101014",
+    "#f2f1ee"
+  ],
+  "preload": "HankenGrotesk-400-700.woff2",
+  "faces": [
+    "Hanken Grotesk",
+    "Hack"
+  ],
+  "cuts": [
+    "700 1em Hack",
+    "italic 1em Hack"
+  ],
+  "art": {
+    "light": "e4e2dc dad8d1 cbc8c1 f2f1ee ebe9e4 d3d0c9 bdbab3 a3a09a 7f7c78 5b5955 38373a 101014 f2f1ee 101014",
+    "dark": "26262a 303034 3d3d41 f2f1ee 55545a 6b6a6e 77767a 5e5d62 4a4a4f 38383d 2a2a2f 1a1a1e f2f1ee d6d4cf"
+  }
+}

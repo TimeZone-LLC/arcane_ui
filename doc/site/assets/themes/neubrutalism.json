@@ -1,0 +1,21 @@
+{
+  "name": "Neubrutalism",
+  "swatch": [
+    "#000000",
+    "#ffd23f"
+  ],
+  "preload": "Syne-700-800.woff2",
+  "faces": [
+    "Syne",
+    "Space Grotesk",
+    "Inter",
+    "Hack"
+  ],
+  "cuts": [
+    "700 1em Hack"
+  ],
+  "art": {
+    "light": "ffffff f5f0e8 fffdf5 ffd23f ffe48a ffffff ffd23f e0a800 5a5650 33312c 1c1b18 000000 ffd23f ff4444",
+    "dark": "111110 1d1d1a 33332d ffd23f 282824 3d3b32 79766a 55534a 3c3b34 24231f 141412 000000 ffd23f ff4444"
+  }
+}

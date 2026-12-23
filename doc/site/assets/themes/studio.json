@@ -1,0 +1,12 @@
+{
+  "name": "Studio",
+  "swatch": [
+    "#285fc4",
+    "#27292b"
+  ],
+  "preload": "Inter-400-700.woff2",
+  "faces": [
+    "Inter",
+    "Hack"
+  ]
+}

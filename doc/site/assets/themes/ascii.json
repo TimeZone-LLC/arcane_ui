@@ -1,0 +1,16 @@
+{
+  "name": "Ascii",
+  "swatch": [
+    "#090c13",
+    "#57e3f5"
+  ],
+  "preload": "ArcaneMono-400.woff2",
+  "faces": [
+    "ArcaneMono",
+    "ArcaneCells"
+  ],
+  "art": {
+    "light": "f7f5ef b9cdd0 5f9aa4 c9974a c79a55 bf7663 a58fd0 8d72c8 6941b8 3a6f7d 1f5262 182031 b06a00 b52a47",
+    "dark": "090c13 2a4653 2c7886 ffe3a3 7a5fc0 b07fd0 5b8fd8 a48bf0 8468d8 3fa9ba 2f8696 287482 ffcb72 ff8294"
+  }
+}

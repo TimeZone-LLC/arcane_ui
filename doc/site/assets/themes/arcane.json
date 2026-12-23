@@ -1,0 +1,12 @@
+{
+  "name": "Arcane",
+  "swatch": [
+    "#6244c9",
+    "#e9e2fd"
+  ],
+  "preload": "Inter-400-700.woff2",
+  "faces": [
+    "Inter",
+    "Hack"
+  ]
+}

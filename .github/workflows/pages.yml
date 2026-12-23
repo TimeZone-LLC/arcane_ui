@@ -30,15 +30,17 @@ jobs:
       - name: Build the package guide
         run: |
           python -m pip install -r doc/site/requirements.txt
+          python doc/site/build_test.py
           python doc/site/build.py . _site
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: '3.13.7'
-      - name: Compile the interactive demo
+      - name: Compile the reading list and component gallery
         working-directory: doc/demo
         run: |
           dart pub get
           dart compile js -O2 main.dart -o ../../_site/demo.js
+          dart compile js -O2 gallery_main.dart -o ../../_site/gallery.js
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site

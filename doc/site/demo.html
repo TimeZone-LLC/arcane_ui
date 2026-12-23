@@ -2,24 +2,11 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Arcane UI reading list</title>
-<style>
-@font-face{font-family:Inter;src:url(inter.woff2) format("woff2");font-weight:400 700;font-display:swap}
-body{margin:0;font:1rem/1.35 Inter,system-ui,sans-serif}
-#mount{min-height:1px}
-#mount .arcane-ui{min-height:0;line-height:1.35}
-/* Match the guide even when the renderer sets a preset's font inline. */
-#mount :is(.arcane-ui,span,button){font-family:inherit!important}
-</style>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="frame.css">
+<script src="frame.js"></script>
 </head><body><main id="mount"></main>
+<p id="state" role="status">Loading the reading list</p>
 <noscript>Enable JavaScript to try this widget. The complete Dart source follows the demo.</noscript>
-<script defer src="demo.js?v=2"></script>
-<script>
-document.addEventListener('keydown', event => {
-  if (event.key === '/' || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
-    event.preventDefault();
-    parent.postMessage({action:'search'}, location.origin);
-  }
-});
-new ResizeObserver(()=>parent.postMessage({height:document.body.offsetHeight},location.origin)).observe(document.body)
-</script>
+<script defer src="demo.js"></script>
 </body></html>

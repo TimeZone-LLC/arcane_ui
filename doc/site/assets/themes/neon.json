@@ -1,0 +1,16 @@
+{
+  "name": "Neon",
+  "swatch": [
+    "#080b0b",
+    "#1ef59b"
+  ],
+  "preload": "SpaceGrotesk-400-700.woff2",
+  "faces": [
+    "Space Grotesk",
+    "Space Mono"
+  ],
+  "art": {
+    "light": "dfe8e2 d2dfd7 a9c4b5 f7fbf8 c3d8cb aecdbb 7fa892 5b8c74 417560 2d5f4b 1b4a38 0c3225 1ef59b 006b49",
+    "dark": "0a120e 0b1a13 0f3524 d9ffec 0e2a1d 134331 1d6b49 15553a 104530 0c3424 08241a 040d09 1ef59b 1ef59b"
+  }
+}

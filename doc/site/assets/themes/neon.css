@@ -1,0 +1,469 @@
+/* A night instrument panel. Packages are keys in a slim rail, code sits in lit
+   displays, and the landscape is drawn on a matrix of --led sized cells.
+   Surfaces, inks and corners repeat the Neon preset in arcane_ui_theme. */
+[data-theme=neon]{
+  --page:#e7edea;--surface:#fbfdfc;--popover:#fff;--key:#dbe4e0;--tint:var(--key);--hover:#cfdcd6;
+  --ink:#07130f;--text:#26352e;--muted:#47574f;--accent:#006b49;--on-hover:var(--ink);
+  --line:#b3c2bb;--edge:#6a7c74;
+  /* The fill of whatever is on. */
+  --lit:#00513a;--on-lit:#5dffbe;--lift:var(--on-lit) 8%;--glow:0 0 0 4px #006b4938;
+  --selection:var(--lit);--on-selection:var(--on-lit);
+  --cell:#dfe8e2;--grid:#e7edea8c;--scene:url(../art/neon.png);--shore:url(neon/skyline.png);
+  --shadow:0 1.5rem 3.5rem #07130f2e;--backdrop:#07130f99;
+
+  --font:"Space Grotesk",sans-serif;--font-heading:var(--font);--font-ui:var(--font);--font-code:"Space Mono",monospace;
+  --size:1.0625rem;--leading:1.68;--ui-size:.9375rem;--code-size:.875rem;--measure:44rem;
+  --h1:clamp(4rem,8.2cqi,13rem);--h2:2.5rem;--h3:1.5rem;
+  --heading-weight:600;--heading-leading:1.08;--heading-tracking:-.035em;
+
+  --radius:4px;--control-radius:4px;--border:1px solid var(--line);
+  --head:3.5rem;--rail:6.5rem;--toc:16rem;--pad:clamp(1.25rem,4vw,4.5rem);--led:4px;--shift:20;
+  --focus:2px solid var(--accent);--focus-offset:3px;
+
+  --code:#07110c;--on-code:#c9f2dc;--code-line:#1f3b2e;--code-bar:#0c1b14;--on-code-bar:#a5c2b3;--code-focus:#1ef59b;
+  --keyword:#1ef59b;--string:#d9f77e;--comment:#7e9c8d;--number:#9df5c8;--type:#fff;
+  --inline-code:var(--tint);--on-inline-code:#00513a;
+  --quote:var(--tint);--table-head:var(--tint);--on-table-head:var(--muted);
+  --marker:var(--accent);--icon-stroke:1.7;--icon-cap:butt;--icon-join:miter;
+  --scroll-thumb:var(--edge);--scroll-track:var(--page);
+
+  &[data-mode=dark]{
+    --page:#080b0b;--surface:#0f1514;--popover:#131b19;--key:#18211f;--tint:#161e1c;--hover:#1f2b28;
+    --ink:#eaf4f0;--text:#bccac4;--muted:#93a59e;--accent:#1ef59b;
+    --line:#2a3733;--edge:#64776f;
+    --cell:#0a120e;--grid:#080b0b8c;--scene:url(../art/neon-dark.png);--shore:url(neon/skyline-dark.png);
+    --shadow:0 1.5rem 4rem #000c;--backdrop:#020404d9;
+    --inline-code:#111817;--on-inline-code:#9df5c8;
+  }
+  /* The one electric green. Displays keep it in daylight. */
+  &[data-mode=dark],.frame-code{--lit:#1ef59b;--on-lit:#03140d;--lift:#fff 30%;--glow:0 0 1.75rem #1ef59b59}
+  :is(.theme-list,dialog,.toast){--surface:var(--popover)}
+
+  /* A scrollbar color turns these pseudo elements off, so only engines without
+     them keep it. Touch screens draw their bars over the page. */
+  @media(pointer:fine){@supports selector(::-webkit-scrollbar){
+    scrollbar-color:auto;
+    ::-webkit-scrollbar{width:10px;height:10px}
+    &::-webkit-scrollbar{width:14px}
+    ::-webkit-scrollbar-track,&::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+    &::-webkit-scrollbar-track{background:var(--page);border-left:1px solid var(--line)}
+    ::-webkit-scrollbar-thumb,&::-webkit-scrollbar-thumb{background:var(--edge);background-clip:content-box;border:3px solid transparent}
+    &::-webkit-scrollbar-thumb{border-width:4px 3px 4px 4px}
+    ::-webkit-scrollbar-thumb:hover,&::-webkit-scrollbar-thumb:hover{background-color:var(--accent)}
+  }}
+
+  /* Whatever is on: the open guide and section, a chosen theme, a pressed key. */
+  .rail [aria-current],.theme-list [aria-checked=true],.tool-theme[aria-expanded=true]{
+    color:var(--on-lit);background:var(--lit);box-shadow:var(--glow);
+  }
+  :is(a,button,summary):focus-visible{box-shadow:var(--glow)}
+  :is(a,button,summary){transition:color .14s,background-color .14s,border-color .14s,box-shadow .14s}
+
+  /* Panel frame */
+  .shell{
+    grid-template-columns:
+      [full-start rail-start] var(--rail) [rail-end page-start]
+      minmax(0,1fr) [page-end toc-start] var(--toc) [toc-end full-end];
+  }
+  .shell::before{content:"";grid-area:masthead-end/rail/-1/rail;border-right:var(--border)}
+  .shell>.rail{display:contents}
+  .page{grid-area:lead/page-start/trail/full-end;display:grid;grid-template:subgrid/subgrid}
+  .hero{grid-area:lead/page-start/lead/full-end}
+  .article{grid-area:body/page}
+  .pager{grid-area:trail/page-start/trail/full-end}
+  .colophon{grid-area:colophon/page-start/colophon/full-end}
+
+  /* Masthead, one row of cells */
+  .masthead{gap:0;padding:0;font-family:var(--font-ui);font-size:var(--ui-size);font-weight:500;border-bottom:var(--border);box-shadow:0 -2px var(--page)}
+  .masthead>*,.tools>*,.theme-menu>.tool{height:100%}
+  .masthead-title{display:none}
+  .brand{gap:0;padding-right:1.75rem;font-size:1.2rem;font-weight:600;letter-spacing:-.03em}
+  .brand-mark{width:var(--rail);height:1.6rem}
+  .brand-mark svg{height:100%;margin:auto}
+  .search-button{
+    flex:1;justify-content:flex-start;gap:.8rem;white-space:nowrap;padding-inline:1.4rem;color:var(--muted);border-left:var(--border);
+  }
+  .tools{margin:0}
+  .tool{padding-inline:1.15rem;min-width:3.5rem}
+  .tools>*{border-left:var(--border)}
+  .theme-menu{position:static}
+  .menu-button{display:none;width:var(--rail);margin:0;border-right:var(--border)}
+  :is(.brand,.tool:not([aria-expanded=true]),.search-button,.menu-button,.rail-close,.dialog-close):hover{color:var(--ink);background:var(--hover)}
+  :is(.masthead,.rail-head,.dialog-bar) :focus-visible{outline-offset:-5px;box-shadow:none}
+  :is(.brand,.tool,.menu-button,.search-button,.theme-list button,.rail :where(nav,.rail-head) a,.copy,.pager a):active{color:var(--on-lit);background:var(--lit)}
+  .icon-chevron,.icon-out,.icon-up,.icon-copy{--icon:1rem}
+  kbd{min-width:1.6em;padding:.05em .4em;color:var(--ink);text-align:center;background:var(--tint);border:1px solid var(--edge);border-radius:2px}
+
+  /* How far down the guide the reader is */
+  .masthead::before,.masthead::after{
+    content:"";position:absolute;inset:100% 0 auto;height:3px;pointer-events:none;
+    background:repeating-linear-gradient(90deg,var(--line) 0 12px,transparent 0 16px);
+  }
+  .masthead::after{--line:var(--accent);clip-path:inset(0 100% 0 0)}
+
+  /* Theme keypad. The arrow keys follow the columns. */
+  .theme-list{
+    top:calc(100% + .75rem);right:.75rem;display:grid;grid:repeat(3,auto)/auto-flow minmax(0,1fr);gap:.4rem;
+    width:min(25rem,calc(100vw - 1.5rem));padding:.6rem;border-color:var(--edge);border-radius:var(--radius);
+  }
+  .theme-list button{
+    position:relative;flex-direction:column;justify-content:center;gap:.6rem;min-height:4.6rem;padding:.6rem .3rem;
+    font:500 .84rem/1.15 var(--font-ui);background:var(--tint);border:var(--border);border-radius:var(--control-radius);
+  }
+  .theme-list button:hover{color:var(--ink);background:var(--hover);border-color:var(--edge)}
+  .theme-list [aria-checked=true]{font-weight:600;&,&:hover{color:var(--on-lit);background:var(--lit);border-color:transparent}}
+  .theme-list .icon-check{--icon:.8rem;--icon-stroke:3;position:absolute;top:.4rem;right:.4rem}
+  .theme-list button:focus-visible{outline-offset:2px}
+  .swatch{width:2.4rem;height:.7rem;background:linear-gradient(90deg,var(--a) 50%,var(--b) 0);box-shadow:0 0 0 1px #7b8f85}
+
+  /* Package keys. The label is always there, so the rail needs no tooltips. */
+  .rail{font-family:var(--font-ui);font-size:var(--ui-size);line-height:1.35}
+  .rail :where(nav,.rail-head) a{color:var(--muted);text-decoration:none;border-radius:var(--control-radius)}
+  .rail :where(nav,.rail-head) a:hover{color:var(--ink);background:var(--hover)}
+  :is(.guides,.resources) details[open] summary{display:none}
+  .guides ul{display:grid;gap:.25rem}
+  .guides a{
+    flex-direction:column;justify-content:center;gap:.45rem;min-height:4.15rem;padding:.5rem .2rem;
+    font-size:.75rem;font-weight:500;line-height:1.15;text-align:center;overflow-wrap:normal;
+  }
+  .guides .icon{--icon:1.35rem}
+  .rail .guides [aria-current]{color:var(--on-lit);background:var(--lit);font-weight:600}
+  .shell .guides{
+    grid-area:lead/rail/trail/rail;align-self:start;position:sticky;top:var(--head);
+    max-height:calc(100dvh - var(--head) - 9.5rem);padding:.75rem .5rem;overflow-y:auto;overscroll-behavior:contain;
+  }
+  .shell .resources{
+    grid-area:lead/rail/-1/rail;align-self:end;position:sticky;bottom:0;padding:.35rem .5rem .5rem;
+    font-size:.75rem;background:var(--page);border:solid var(--line);border-width:1px 1px 0 0;
+  }
+  /* A short window gives the whole rail to the keys. The links wait at its foot. */
+  @media(max-height:47rem){
+    .shell .guides{grid-row:lead/body;max-height:calc(100dvh - var(--head))}
+    .shell .resources{position:static}
+  }
+  @media(max-height:37.5rem){.shell .guides a{min-height:3.35rem;gap:.3rem}}
+  .resources a{justify-content:space-between;gap:.2rem;min-height:2.75rem;padding-inline:.35rem .2rem;overflow-wrap:normal}
+  .resources .icon{--icon:.75rem}
+
+  /* Contents */
+  .toc summary{padding:.35rem .7rem;color:var(--ink);font-size:1rem;font-weight:600}
+  .toc li a{margin-top:2px;padding:.45rem .7rem}
+  .toc li li a{padding-left:1.5rem}
+  .rail .toc [aria-current]{color:var(--on-lit);background:var(--lit);font-weight:600}
+  .shell .toc{
+    grid-area:body/toc;align-self:start;position:sticky;top:var(--head);
+    max-height:calc(100dvh - var(--head));padding:3.25rem 1.5rem 2rem;overflow-y:auto;overscroll-behavior:contain;
+  }
+
+  .hero,.pager{
+    --cells:linear-gradient(90deg,var(--grid) 1px,transparent 0) right top/var(--led) var(--led),
+      linear-gradient(var(--grid) 1px,transparent 0) right top/var(--led) var(--led);
+    background:var(--cells),var(--cell);
+  }
+
+  /* Hero. The cells hang from the top right corner at every width, so the grid
+     lines, the landscape and the shore beside it stay aligned. */
+  .hero{
+    position:relative;isolation:isolate;container:neon-hero/inline-size;overflow:hidden;
+    display:grid;align-content:start;justify-items:start;
+    min-height:min(144*var(--led),72dvh);padding:calc(16*var(--led)) var(--pad);
+    border-bottom:var(--border);
+  }
+  .hero-art{position:absolute;inset:0;z-index:-1}
+  .hero-art::before,.hero-art::after{
+    content:"";position:absolute;top:0;height:calc(144*var(--led));image-rendering:pixelated;
+    background:var(--cells),var(--scene) right top/auto 100%;
+  }
+  .hero-art::before{left:0;right:calc((201 - var(--shift))*var(--led));background:var(--cells),var(--shore) right top/auto 100%}
+  .hero-art::after{
+    right:calc(var(--shift)*var(--led)*-1);width:calc(248*var(--led));
+    mask-image:linear-gradient(90deg,transparent 6%,#000 19%);
+  }
+  .hero-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0 1.25rem;margin:0;color:var(--text);font:.9rem/1.4 var(--font-code)}
+  .hero-title{margin:1.1rem 0 1.4rem -.045em;font-weight:700;line-height:.88;letter-spacing:-.06em}
+  .hero-text{max-width:29ch;margin:0;color:var(--ink);font-size:clamp(1.2rem,1.75cqi,1.9rem);line-height:1.42}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin-top:2.25rem;font:600 1.05rem/1.2 var(--font-ui)}
+  .hero-actions a{min-height:3.25rem;padding-inline:1.35rem;border-radius:var(--control-radius)}
+  .primary{gap:1.35rem;color:var(--on-lit);background:var(--lit)}
+  .hero-actions .primary{padding-right:0}
+  .primary .icon{display:grid;place-items:center;align-self:stretch;width:3.1rem;height:auto;border-left:1px solid color-mix(in srgb,currentColor 35%,transparent)}
+  .primary svg{width:1.25rem;height:1.25rem}
+  .primary:hover{background:color-mix(in srgb,var(--lift),var(--lit))}
+  .secondary{color:var(--ink);background:var(--key);border:1px solid var(--edge)}
+  .secondary:hover{background:color-mix(in srgb,var(--accent) 10%,var(--key));border-color:var(--accent)}
+  .hero-actions a:active{color:var(--on-lit);background:var(--lit);border-color:var(--lit)}
+
+  /* Sections. The rule has one segment per section and lights this one. The gap
+     after the last segment falls outside, so rounding cannot leave a stub. */
+  .article{container:neon-article/inline-size;padding:0 var(--pad) 6rem}
+  .section{position:relative;max-width:66rem;margin-top:5rem;padding-top:2.6rem;scroll-margin-top:1rem}
+  .section:first-child{margin-top:3.5rem}
+  .section::before{
+    content:"";position:absolute;inset:0 0 auto;height:4px;
+    background:linear-gradient(var(--accent),var(--accent)) calc((var(--at) - 1)*(100% + 6px)/(var(--of) - 1)) 0/calc((100% + 6px)/var(--of)) 100% no-repeat,var(--line);
+    mask:linear-gradient(90deg,#000 calc(100% - 6px),transparent 0) 0 0/calc((100% + 6px)/var(--of)) 100%;
+  }
+  .section:nth-child(1){--at:1} .section:nth-child(2){--at:2} .section:nth-child(3){--at:3} .section:nth-child(4){--at:4} .section:nth-child(5){--at:5} .section:nth-child(6){--at:6}
+  .section:nth-child(7){--at:7} .section:nth-child(8){--at:8} .section:nth-child(9){--at:9} .section:nth-child(10){--at:10} .section:nth-child(11){--at:11} .section:nth-child(12){--at:12} .section:nth-child(13){--at:13}
+  .article:has(>:nth-child(4):last-child){--of:4} .article:has(>:nth-child(5):last-child){--of:5} .article:has(>:nth-child(6):last-child){--of:6} .article:has(>:nth-child(7):last-child){--of:7}
+  .article:has(>:nth-child(8):last-child){--of:8} .article:has(>:nth-child(9):last-child){--of:9} .article:has(>:nth-child(10):last-child){--of:10}
+  .article:has(>:nth-child(11):last-child){--of:11} .article:has(>:nth-child(12):last-child){--of:12} .article:has(>:nth-child(13):last-child){--of:13}
+  .section>h2{margin:0 0 1.5rem;text-wrap:balance}
+  .section-body h3{margin:2.75rem 0 1rem}
+  .section-body>:is(p,ul,ol){margin-block:0 1.15rem}
+  .article strong{color:var(--ink);font-weight:600}
+  :is(.article :is(p,li,td),.hero-meta) a{text-decoration-thickness:1px;border-radius:2px}
+  :is(.article :is(p,li,td),.hero-meta) a:hover{color:var(--on-lit);background:var(--lit);text-decoration-color:transparent;box-shadow:0 0 0 .13em var(--lit)}
+  .article :is(ul,ol){padding-left:1.5rem}
+  .article ul{list-style-type:square}
+  .article ol ::marker{font-family:var(--font-code);font-size:.9em}
+  .article li{padding-left:.35rem}
+  .article li+li{margin-top:.5rem}
+  .hash:hover{color:var(--accent)}
+  @media(min-width:48rem){:is(p,li,:is(p,li)>.name)>code{white-space:nowrap}}
+  :not(pre)>code{padding:.12em .35em;border-radius:2px;box-shadow:inset 0 0 0 1px var(--line)}
+
+  /* Lit displays */
+  .frame{margin:1.75rem 0;border-color:var(--edge)}
+  .frame-bar{min-height:2.75rem;padding-inline:1.1rem 0;font:500 .9rem/1.2 var(--font-ui)}
+  .frame-code{border-color:#2f5a46;box-shadow:inset 0 0 0 1px var(--code)}
+  .copy{align-self:stretch;padding-inline:1rem;border-left:1px solid var(--code-line)}
+  .copy:hover{color:var(--on-lit);background:var(--lit)}
+  .frame-code pre{padding:1.1rem 1.1rem 1.2rem;background:linear-gradient(#0c1d15,transparent 9rem)}
+  :is(.lang-dart,.lang-yaml) pre{counter-reset:neon-line}
+  :is(.lang-dart,.lang-yaml) .line::before{
+    content:counter(neon-line);counter-increment:neon-line;
+    display:inline-block;width:1.6em;margin-right:1.4em;color:#6b8a7b;text-align:right;user-select:none;
+  }
+  .frame-live{background:var(--page)}
+  .frame-live .frame-bar{color:var(--ink);background:var(--tint);border-bottom:1px solid var(--edge)}
+  .source{margin:-.4rem 0 1.75rem}
+  .source>summary{
+    display:flex;align-items:center;min-height:2.75rem;padding:.4rem 1.1rem;color:var(--ink);font:500 .9rem/1.2 var(--font-ui);
+    list-style:none;border:1px solid var(--edge);border-radius:var(--radius);
+  }
+  .source>summary::-webkit-details-marker{display:none}
+  .source>summary::after{content:"+";margin-left:auto;color:var(--accent);font:1.2rem/1 var(--font-code)}
+  .source[open]>summary::after{content:"-"}
+  .source>summary:hover{background:var(--hover);border-color:var(--accent)}
+  .source .frame{margin-top:.5rem}
+  blockquote{padding:1.1rem 1.3rem;border-color:var(--edge)}
+
+  /* Readouts */
+  /* Light at an edge means that columns continue past it. The covers scroll
+     along with the table and hide it at either end. */
+  .table{
+    --more:color-mix(in srgb,var(--accent) 28%,transparent);
+    margin:1.75rem 0;border:1px solid var(--edge);border-radius:var(--radius);
+    background:
+      linear-gradient(90deg,var(--surface) 40%,transparent) left/3rem 100% no-repeat local,
+      linear-gradient(270deg,var(--surface) 40%,transparent) right/3rem 100% no-repeat local,
+      linear-gradient(90deg,var(--more),transparent) left/.9rem 100% no-repeat,
+      linear-gradient(270deg,var(--more),transparent) right/.9rem 100% no-repeat,
+      var(--surface);
+  }
+  table{font-size:.95rem;line-height:1.5}
+  th{padding-block:.6rem;font:500 .9rem/1.3 var(--font-ui);border-bottom:1px solid var(--edge)}
+  :is(th,td){padding-inline:1.1rem}
+  :is(th,td)+:is(th,td){border-left:var(--border)}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr:hover{background:var(--hover)}
+  td:first-child{color:var(--ink)}
+  td code{padding:0;color:var(--accent);background:none;box-shadow:none}
+  @container table (width<29rem){
+    table:has(th:nth-child(3)){
+      tr{padding-bottom:.7rem}
+      tr+tr{border-top:1px solid var(--edge)}
+      td{border:0}
+      td:first-child{padding-block:.55rem;font-size:.95rem;font-weight:500;background:var(--table-head);border-bottom:var(--border)}
+      td+td{padding-block:.6rem 0}
+    }
+  }
+
+  /* The last panel leads to the neighboring guides. */
+  .pager{gap:0;border-top:var(--border)}
+  .pager a{
+    display:grid;grid-template-columns:1fr auto;align-content:end;gap:.5rem 1.5rem;min-height:13rem;padding:var(--pad);
+    color:var(--ink);text-decoration:none;
+  }
+  .pager a+a{border-left:var(--border)}
+  .pager a:only-child{grid-column:1/-1}
+  .pager a:hover{color:var(--on-lit);background:var(--lit)}
+  .pager a:hover *{color:inherit}
+  .pager a:focus-visible{outline-offset:-6px;box-shadow:none}
+  .pager-word{color:var(--muted);font-size:1rem}
+  .pager-title{grid-row:2;font:600 clamp(1.75rem,3.4vw,4rem)/1.02 var(--font-heading);letter-spacing:-.04em}
+  .pager .icon{--icon:clamp(1.75rem,3vw,3.25rem);--icon-stroke:1.4;grid-area:2/2;align-self:end;color:var(--accent)}
+  .pager .pager-prev{grid-template-columns:auto 1fr}
+  .pager-prev .icon{grid-column:1}
+  .pager-prev :is(.pager-word,.pager-title){grid-column:2}
+  .colophon{gap:0;font:500 var(--ui-size)/1.3 var(--font-ui);border-top:var(--border)}
+  .colophon a{min-height:4rem;padding-inline:var(--pad);color:var(--text)}
+  .colophon a:hover{color:var(--ink);background:var(--hover)}
+
+  /* Dialogs */
+  .dialog-bar,.rail-head{font-family:var(--font-ui)}
+  .search{margin-top:min(12dvh,8rem);width:min(52rem,94vw);max-height:76dvh;border:0;box-shadow:0 0 0 1px var(--line),var(--shadow)}
+  .dialog-bar{padding:0 0 0 1.4rem}
+  .dialog-title{font-size:1rem}
+  .dialog-close{width:3.5rem;height:3.25rem}
+  .search-field{gap:1rem;padding:.6rem 1.4rem;border-block:1px solid var(--edge)}
+  .search-field:focus-within{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .search-field .icon{--icon:1.5rem;color:var(--accent)}
+  .search-field input{min-height:3.25rem;color:var(--ink);font:500 1.5rem/1.2 var(--font-ui);letter-spacing:-.02em;caret-color:var(--accent)}
+  .search-status{padding:.9rem 1.4rem .6rem}
+  .results{padding:0 .6rem .75rem}
+  .results li+li{border-top:var(--border)}
+  .results a{
+    display:grid;grid-template-columns:11.5rem minmax(0,1fr) auto;gap:.25rem 1rem;align-items:baseline;
+    padding:.7rem .8rem;font-family:var(--font-ui);font-weight:500;border-radius:var(--control-radius);
+  }
+  .result-guide{color:var(--muted);font-weight:400}
+  .results a:hover{background:var(--hover)}
+  .results a:focus-visible,.search-field:focus-within~.results li:first-child a{
+    color:var(--on-lit);background:var(--lit);
+    .result-guide{color:inherit}
+    &::after{content:"Enter";padding:.05em .45em;font:.8rem/1.5 var(--font-code);border:1px solid;border-radius:2px}
+  }
+  .results a:focus-visible{outline-offset:2px}
+  .toast{padding:.75rem 1.25rem;color:var(--ink);font:500 var(--ui-size)/1.4 var(--font-ui);background:var(--surface);border:1px solid var(--edge);border-radius:var(--control-radius);box-shadow:var(--shadow)}
+
+  /* Drawer, the same keys as a pad */
+  .drawer{width:min(100vw,25rem);max-width:none;border:0;box-shadow:0 0 0 1px var(--edge)}
+  .drawer .rail{padding:0 1rem 1.5rem}
+  .drawer .rail-head{position:sticky;top:0;z-index:1;height:var(--head);margin:0 -1rem 1rem;padding-left:1.25rem;font-size:1.05rem;background:var(--surface);border-bottom:var(--border)}
+  .rail-head strong{color:var(--ink);font-weight:600}
+  .rail-close{width:3.5rem;height:100%;border-left:var(--border)}
+  .drawer .rail-close{border-radius:0}
+  .drawer .guides ul{grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem}
+  .drawer .guides a{min-height:5rem;background:var(--tint);box-shadow:inset 0 0 0 1px var(--line)}
+  .drawer .guides [aria-current]{background:var(--lit);box-shadow:var(--glow)}
+  .drawer .toc{margin-top:1.5rem}
+  .drawer .toc summary{min-height:2.75rem}
+  .drawer .toc li a{min-height:2.75rem}
+  .drawer .resources{margin-top:1.25rem;padding-top:1rem;border-top:var(--border)}
+
+  @container neon-article (min-width:72rem){
+    /* Prose keeps to the left and the displays it introduces stand beside it. */
+    .section{max-width:104rem}
+    .section-body{display:grid;grid-template-columns:clamp(31rem,41%,42rem) minmax(0,1fr);column-gap:3.5rem;align-items:start}
+    .section-body>*{grid-column:1}
+    .section-body>:is(.frame,.source){grid-column:2;margin-block:.35rem 1.75rem}
+    .section-body>:is(h3,.table,.live-gallery){grid-column:1/-1}
+  }
+  @container neon-article (min-width:120rem){
+    .section{display:grid;grid-template-columns:minmax(18rem,26rem) minmax(0,1fr);gap:0 5rem;max-width:none}
+    .section>h2{position:sticky;top:calc(var(--head) + 3rem);align-self:start;font-size:3rem}
+  }
+  /* The matrix grows in whole pixels so that every cell stays square. */
+  @media(min-width:110rem){--led:5px;--rail:7rem;--toc:17rem;--shift:36}
+  @media(min-width:120rem){--shift:14}
+  @media(min-width:150rem){--led:6px;--toc:20rem;--shift:0}
+  @media(min-width:200rem){--led:8px;--toc:24rem;--size:1.125rem}
+  @media(min-width:230rem) and (min-height:100rem){--led:10px}
+
+  /* Laptops and tablets on their side */
+  @media(max-width:96rem){--shift:42}
+  @media(max-width:86rem){--toc:14rem;--shift:56;.shell .toc{padding-inline:1rem}}
+  @media(max-width:76rem){--led:3px;--shift:44;--h1:clamp(3.5rem,9.5cqi,6rem);--h2:2.15rem}
+  /* The intro is at its widest against the clouds just before the rail folds. */
+  @media(max-width:66rem){--shift:54}
+
+  @media(min-width:64rem){--after-hero:toc}
+  /* Tablets keep the keys and open the contents from the masthead. */
+  @media(max-width:63.99rem){
+    --toc:0rem;
+    .shell .toc{display:none}
+    .menu-button{display:inline-flex}
+    .brand-mark{width:4rem}
+    .tool-api{display:none}
+  }
+  @media(max-width:63.99rem) and (min-height:30.01rem){
+    --shift:18;--h1:clamp(3.75rem,17cqi,6.5rem);
+    .hero{display:flex;flex-direction:column;align-items:flex-start;min-height:0;padding:0 var(--pad) 2.75rem}
+    .hero-art{order:-1;position:relative;inset:auto;align-self:stretch;height:calc(120*var(--led));margin:0 calc(var(--pad)*-1) 1.9rem;overflow:hidden}
+  }
+
+  @media(max-width:59rem){.tool-theme{padding-inline:0}}
+
+  /* Phones, and any screen too short for a column of keys */
+  @media(max-width:47.99rem),(max-width:63.99rem) and (max-height:30rem){
+    .shell{grid-template-columns:[full-start rail-start page-start] minmax(0,1fr) [page-end rail-end toc-start toc-end full-end]}
+    .shell::before,.shell>.rail{display:none}
+    .menu-button{width:3.25rem}
+    .brand{padding-right:1rem}
+    .brand-mark{width:3rem;height:1.5rem}
+  }
+  @media(max-width:47.99rem){
+    --size:1rem;--code-size:.8125rem;--h2:1.95rem;--h3:1.3rem;--shift:24;--pad:1.15rem;
+    .brand{margin-right:auto;font-size:1.1rem}
+    .search-button{flex:none;width:3.25rem;padding:0;justify-content:center;color:inherit;:is(.label,kbd){display:none}}
+    .tool{min-width:3.25rem;padding:0}
+    .hero-art{height:calc(96*var(--led));margin-bottom:1.5rem}
+    .hero-text{max-width:none;font-size:1.15rem}
+    .hero-actions{align-self:stretch;margin-top:1.6rem}
+    .hero-actions a{flex:1 1 auto}
+    .primary .icon{margin-left:auto}
+    .article{padding-bottom:4rem}
+    .section{margin-top:3.5rem;padding-top:1.9rem}
+    .section:first-child{margin-top:2.25rem}
+    .section>h2{margin-bottom:1.1rem}
+    :is(th,td){padding-inline:.65rem}
+    table{font-size:.875rem}
+    :is(.lang-dart,.lang-yaml) .line::before{display:none}
+    .search{margin-top:.75rem;max-height:calc(100dvh - 1.5rem)}
+    .search-field input{font-size:1.25rem}
+    .results a{grid-template-columns:minmax(0,1fr) auto}
+    .result-guide{grid-column:1/-1}
+  }
+  @media(max-width:32rem){--shift:46}
+  @media(max-width:26rem){
+    --shift:62;
+    :is(table,th){font-size:.8125rem}
+    :is(th,td){padding-inline:.5rem}
+  }
+  @media(max-width:22.4rem){
+    --shift:72;
+    .menu-button,.search-button,.tool{width:2.75rem;min-width:0}
+    .brand{padding-right:.5rem}
+    .brand-mark{width:2.4rem}
+    :not(pre)>code{font-size:.82em}
+    :is(table,th){font-size:.78rem}
+    :is(th,td){padding-inline:.4rem}
+    .theme-list{gap:.3rem;padding:.45rem}
+    .theme-list button{font-size:.76rem}
+    .drawer .guides ul{grid-template-columns:repeat(3,minmax(0,1fr))}
+  }
+  @media(max-width:30rem){
+    .pager a{min-height:9rem}
+    .pager a+a{border:0;border-top:var(--border)}
+  }
+  @media(max-width:63.99rem) and (max-height:30rem){
+    --shift:55;--h1:3.25rem;
+    .hero{min-height:calc(100dvh - var(--head));align-content:center;padding-block:1rem}
+    .hero-title{margin-block:.35rem .8rem}
+    .hero-text{max-width:26ch;font-size:1.05rem}
+    .hero-actions{margin-top:1.1rem}
+  }
+  @media(max-width:47.99rem) and (max-height:30rem){--shift:84;.hero-art::after{mask-image:linear-gradient(90deg,transparent 24%,#000 32%)}}
+  /* Text that is large for the screen */
+  @media(width<19rem){
+    --h1:17cqi;
+    .masthead :is(.brand,.tool,.menu-button,.search-button){flex:1;width:auto;min-width:0;padding:0}
+    .tools{flex:2;>*{flex:1}}
+    .hero-meta{overflow-wrap:anywhere}
+    .hero-actions a{flex-basis:100%}
+    .pager{grid-template-columns:minmax(0,1fr);.icon{display:none}}
+    .pager-title{font-size:9vw}
+  }
+}
+@media(prefers-reduced-motion:no-preference){
+  [data-theme=neon]{
+    .hero-art{animation:neon-power .7s steps(28)}
+  }
+}
+@supports(animation-timeline:scroll()){
+  [data-theme=neon] .masthead::after{animation:neon-read linear both;animation-timeline:scroll(root)}
+}
+@keyframes neon-power{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes neon-read{to{clip-path:inset(0)}}

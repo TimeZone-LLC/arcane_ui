@@ -1,0 +1,10 @@
+/* A transparent frame shows the guide behind it until the example paints. The
+   color scheme has to match the guide's or the browser fills it with white. */
+:root{color-scheme:light}
+:root[data-mode=dark]{color-scheme:dark}
+:root[data-embedded]{overflow-y:hidden}
+body{margin:0;font:1rem/1.45 system-ui,sans-serif;color:CanvasText}
+:root[data-embedded] #mount .arcane-ui{min-height:0}
+#state,noscript{display:block;margin:0;padding:1.5rem 1rem;text-align:center}
+#mount:not(:empty)+#state{display:none}
+@media(scripting:none){#state{display:none}}
