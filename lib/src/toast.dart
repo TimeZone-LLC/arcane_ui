@@ -285,6 +285,7 @@ class _ToastState extends State<ArcaneToast> {
         owner.dismissible && (!owner._controlled || owner.onClose != null)
             ? request
             : null,
+        floating: true,
       ),
       onPresent: () {
         if (!mounted || !identical(widget, owner) || presented) return;

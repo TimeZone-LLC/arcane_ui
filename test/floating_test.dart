@@ -88,6 +88,18 @@ void main() {
     },
   );
 
+  test('a tooltip without words opens once it has some', () {
+    ArcaneHoverCard tip(String words) =>
+        ArcaneHoverCard.tooltip(child: const Text('Hint'), textContent: words);
+    final binding = StateBinding(tip(''), context, (change) => change());
+    addTearDown(binding.dispose);
+    FloatingSurface value() => binding.build() as FloatingSurface;
+    value().focus(true);
+    expect(value().open, isFalse);
+    binding.update(tip('Help'));
+    expect(value().open, isTrue);
+  });
+
   test('renderer requests belong to the current owner and active mode', () {
     final events = <Object>[];
     ArcaneHoverCard card(FloatingTrigger mode, {bool open = true}) =>

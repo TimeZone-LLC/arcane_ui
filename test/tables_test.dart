@@ -42,9 +42,55 @@ void main() {
     ).build(context) as Collection;
     expect(blocks.children.first, isA<Column>());
     expect((blocks.children[1] as Text).data, 'paragraph');
-    expect(
-      ((blocks.children.last as Card).child as Text).data,
-      '  value\n  other',
+    final Container listing =
+        (blocks.children.last as StatelessWidget).build(context) as Container;
+    expect((listing.child! as Text).data, '  value\n  other');
+  });
+  test('markdown sets code, links and emphasis apart from plain words', () {
+    List<Widget> runs(String source) =>
+        ((Markdown(
+                  source,
+                  onNavigate: (_) {},
+                ).build(context) as Collection).children.single
+                as RichText)
+            .children;
+    String words(List<Widget> runs) =>
+        runs.whereType<Text>().map((run) => run.data).join();
+    final mixed = runs(
+      'Use `a * b`, **bold _and_ thin** or ~~old~~ [docs](#x).',
     );
+    expect(words(mixed), 'Use a * b, bold and thin or old .');
+    final spans = mixed.whereType<TextSpan>().toList();
+    TextSpan span(String text) =>
+        spans.singleWhere((run) => run.data.trim() == text);
+    expect(span('a * b').role, TextRole.code);
+    expect(span('a * b').family, FontFamily.mono);
+    expect(span('bold').weight, FontWeight.bold);
+    expect(span('and').weight, FontWeight.bold);
+    expect(span('and').fontStyle, FontStyle.italic);
+    expect(span('old').decoration, TextDecoration.lineThrough);
+    final link = mixed.whereType<ArcaneItem>().single;
+    expect(link.href, '#x');
+    expect((link.child as Text).data, 'docs');
+    expect(
+      words(runs(r'\*kept\* and snake_case_name `x`')),
+      contains('*kept*'),
+    );
+    expect(
+      (Markdown(
+        'snake_case_name * 2',
+      ).build(context) as Collection).children.single,
+      isA<Text>().having((text) => text.data, 'data', 'snake_case_name * 2'),
+    );
+  });
+  test('markdown keeps the numbers of an ordered list', () {
+    final blocks = const Markdown(
+      '3. Pack\n4. Ship\n\n## The `end`',
+    ).build(context) as Collection;
+    final rows = (blocks.children.first as Column).children.cast<Row>();
+    expect(rows.map((row) => (row.children.first as Text).data), ['3.', '4.']);
+    expect((rows.last.children.last as Expanded).child, isA<Text>());
+    expect((blocks.children.last as Text).data, 'The end');
+    expect((blocks.children.last as Text).heading, isTrue);
   });
 }

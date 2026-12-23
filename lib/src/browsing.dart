@@ -1,9 +1,14 @@
+import 'dart:math' as math;
+
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui/src/navigation.dart';
+import 'package:arcane_ui/src/sidebar.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 class SearchResult {
@@ -72,51 +77,76 @@ class _SearchState extends State<Search> {
     final w = widget;
     final query = w.value ?? draft;
     final readOnly = w.value != null && w.onChanged == null;
+    final ArcaneTheme theme = context.theme;
+    final ButtonStyleId style = theme.controls.buttonStyle;
+    final bool inside = switch (style) {
+      ButtonStyleId.ascii || ButtonStyleId.minimalism => false,
+      _ => true,
+    };
+    final Widget? clear = !w.showClear || query.isEmpty
+        ? null
+        : ClearButton(
+            icon: ArcaneIcon.x(),
+            semanticLabel: 'Clear search',
+            size: inside ? ButtonSize.iconSm : ButtonSize.icon,
+            disabled: w.disabled || readOnly,
+            onPressed: () => change(''),
+          );
+    final List<Widget> results = [
+      for (final result in w.results)
+        ArcaneSidebarItem(
+          label: result.title,
+          detail: result.subtitle,
+          disabled: w.disabled,
+          href: result.href,
+          onTap: result.onTap,
+          onNavigate: w.onNavigate,
+        ),
+    ];
+    final TextInput editor = TextInput(
+      type: TextInputType.search,
+      label: w.label ?? 'Search',
+      placeholder: w.placeholder,
+      value: query,
+      autofocus: w.autofocus,
+      disabled: w.disabled,
+      readOnly: readOnly,
+      onChanged: change,
+      onSubmitted: w.disabled ? null : w.onSubmitted,
+      prefix: ArcaneIcon.search(size: IconSize.sm),
+      suffix: inside ? clear : null,
+      fullWidth: true,
+    );
     return Collection(
       gap: 8,
       children: [
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: TextInput(
-                type: TextInputType.search,
-                label: w.label ?? 'Search',
-                placeholder: w.placeholder,
-                value: query,
-                autofocus: w.autofocus,
-                disabled: w.disabled,
-                readOnly: readOnly,
-                onChanged: change,
-                onSubmitted: w.disabled ? null : w.onSubmitted,
-                prefix: ArcaneIcon.search(size: IconSize.sm),
-                fullWidth: true,
+        inside
+            ? editor
+            : FieldAction(
+                action: clear,
+                width: double.infinity,
+                gap: 8,
+                child: editor,
               ),
-            ),
-            if (w.showClear && query.isNotEmpty)
-              Button.ghost(
-                icon: ArcaneIcon.x(),
-                semanticLabel: 'Clear search',
-                size: ButtonSize.icon,
-                disabled: w.disabled || readOnly,
-                onPressed: () => change(''),
-              ),
-          ],
-        ),
-        if (w.showDropdown && w.results.isNotEmpty)
-          Card(
-            children: [
-              for (final result in w.results)
-                Button.ghost(
-                  label: [result.title, ?result.subtitle].join(' - '),
-                  disabled: w.disabled,
-                  fullWidth: true,
-                  href: result.onTap == null ? result.href : null,
-                  onNavigate: w.onNavigate,
-                  onPressed: result.onTap,
+        if (w.showDropdown && results.isNotEmpty)
+          Skin.covers(theme) && Skin(theme).classic
+              ? beveled(
+                  theme.colors.roles!,
+                  Bevel.well,
+                  child: Collection(children: results),
+                )
+              : Card(
+                  padding: switch (style) {
+                    ButtonStyleId.shadcn ||
+                    ButtonStyleId.studio ||
+                    ButtonStyleId.neon => const EdgeInsets.all(4),
+                    ButtonStyleId.neubrutalism ||
+                    ButtonStyleId.neucomic ||
+                    ButtonStyleId.arcane => const EdgeInsets.all(6),
+                    _ => null,
+                  },
+                  children: results,
                 ),
-            ],
-          ),
       ],
     );
   }
@@ -214,28 +244,57 @@ class ArcaneScrollArea extends Widget {
   bool get horizontal => direction != ScrollDirection.vertical;
 
   /// Fixed-size panels use the stylesheet frame. Embedded viewports with
-  /// custom padding already have a surrounding surface.
-  ({int fill, int edge, double border, double radius, double depth})? frame(
-    ArcaneTheme theme,
-  ) {
-    final id = theme.controls?.buttonStyle;
-    final palette = theme.colors.roles;
-    final comic = id == ButtonStyleId.neucomic;
-    if ((!comic && id != ButtonStyleId.neubrutalism) ||
-        palette == null ||
-        padding != null ||
-        (width == null && height == null)) {
-      return null;
+  /// custom padding already have a surrounding surface, except in Win95, where
+  /// everything that scrolls sits in a well.
+  ({
+    int fill,
+    int edge,
+    double border,
+    double radius,
+    double depth,
+    EdgeInsets padding,
+    bool well,
+  })?
+  frame(ArcaneTheme theme) {
+    if (!Skin.covers(theme)) return null;
+    final skin = Skin(theme);
+    if (skin.classic && (width != null || height != null || horizontal)) {
+      final EdgeInsets? inset = padding;
+      return (
+        fill: skin.palette.input,
+        edge: 0,
+        border: 2,
+        radius: 0,
+        depth: 0,
+        padding: inset == null
+            ? const EdgeInsets.all(6)
+            : EdgeInsets.fromLTRB(
+                math.max(inset.left, 4),
+                math.max(inset.top, 2),
+                math.max(inset.right, 4),
+                math.max(inset.bottom, 2),
+              ),
+        well: true,
+      );
     }
-    final dark = palette.isDark;
+    if (padding != null || width == null && height == null) return null;
+    final (double border, double radius, double depth) = switch (skin.style) {
+      ButtonStyleId.neucomic => (3, 0, 0),
+      ButtonStyleId.neubrutalism => (3, 0, 5),
+      ButtonStyleId.knowledgeBase => (1, 0, 0),
+      ButtonStyleId.arcane => (1, theme.radius, 0),
+      // A Studio pane scrolls between the rules it already has.
+      _ => (0, 0, 0),
+    };
+    if (border == 0) return null;
     return (
-      fill: palette.card,
-      edge: comic
-          ? (dark ? 0xff111315 : 0xff171717)
-          : (dark ? 0xff080808 : 0xff000000),
-      border: comic ? 1.0 : 3.0,
-      radius: comic ? 3.0 : 0.0,
-      depth: comic ? 0.0 : (dark ? 3.0 : 5.0),
+      fill: skin.palette.card,
+      edge: skin.outlineInk,
+      border: border,
+      radius: radius,
+      depth: depth,
+      padding: const EdgeInsets.all(16),
+      well: false,
     );
   }
 
@@ -271,15 +330,28 @@ class ArcaneVirtualScroll<T> extends StatelessWidget {
     super.key,
   }) : assert(itemHeight > 0 && height > 0 && overscan >= 0);
   @override
-  Widget build(BuildContext context) => ListView.builder(
-    itemCount: items.length,
-    itemExtent: itemHeight,
-    height: height,
-    overscan: overscan,
-    scrollTop: scrollTop,
-    onScroll: onScroll,
-    itemBuilder: (context, index) => itemBuilder(context, items[index], index),
-  );
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool well = Skin.covers(theme) && Skin(theme).classic;
+    final Widget list = ListView.builder(
+      itemCount: items.length,
+      itemExtent: itemHeight,
+      height: well ? math.max(1, height - 4) : height,
+      overscan: overscan,
+      scrollTop: scrollTop,
+      onScroll: onScroll,
+      itemBuilder: (context, index) {
+        final Widget item = itemBuilder(context, items[index], index);
+        return well
+            ? Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: item,
+              )
+            : item;
+      },
+    );
+    return well ? beveled(theme.colors.roles!, Bevel.well, child: list) : list;
+  }
 }
 
 /// Provides document-local navigation without a global key or DOM IDs.

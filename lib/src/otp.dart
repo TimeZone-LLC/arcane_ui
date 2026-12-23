@@ -1,6 +1,8 @@
 import 'package:arcane_ui/src/fields.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 enum OtpInputSize { sm, md, lg }
 
@@ -114,14 +116,11 @@ class _ArcaneOtpInputState extends State<ArcaneOtpInput> {
 
   void reset() {
     digits = OtpField.normalize(widget.value ?? '', widget.length);
-    slots = !widget._indexed
-        ? const []
-        : List.generate(
-            widget.length,
-            (i) => i < widget.digits.length
-                ? OtpField.normalize(widget.digits[i], 1)
-                : '',
-          );
+    final source = widget._indexed ? widget.digits : digits.split('');
+    slots = List.generate(
+      widget.length,
+      (i) => i < source.length ? OtpField.normalize(source[i], 1) : '',
+    );
   }
 
   @override
@@ -135,8 +134,10 @@ class _ArcaneOtpInputState extends State<ArcaneOtpInput> {
     super.didUpdateWidget(oldWidget);
     if (widget._indexed ||
         oldWidget._indexed ||
-        oldWidget.value != widget.value ||
-        oldWidget.length != widget.length) {
+        oldWidget.length != widget.length ||
+        // The code a parent hands back keeps the gaps it was reported from.
+        oldWidget.value != widget.value &&
+            OtpField.normalize(widget.value ?? '', widget.length) != digits) {
       reset();
     }
   }
@@ -146,7 +147,12 @@ class _ArcaneOtpInputState extends State<ArcaneOtpInput> {
     final next = OtpField.normalize(raw, widget.length);
     if (widget.disabled || next == digits) return;
     final complete = next.length == widget.length ? widget.onComplete : null;
-    setState(() => digits = next);
+    setState(() {
+      digits = next;
+      slots = [
+        for (var i = 0; i < widget.length; i++) i < next.length ? next[i] : '',
+      ];
+    });
     widget.onChanged?.call(next);
     complete?.call(next);
   }
@@ -172,9 +178,18 @@ class _ArcaneOtpInputState extends State<ArcaneOtpInput> {
     } else {
       next[index] = input;
     }
-    setState(() => slots = next);
+    final code = next.join();
+    final changed = !owner._indexed && code != digits;
+    setState(() {
+      slots = next;
+      if (!owner._indexed) digits = code;
+    });
     owner.onInput?.call(index, input);
     owner.onDigitsChanged?.call(List.unmodifiable(next));
+    if (changed) {
+      owner.onChanged?.call(code);
+      if (code.length == owner.length) owner.onComplete?.call(code);
+    }
     return (
       value: next[index],
       focus: input.isEmpty
@@ -189,7 +204,10 @@ class _ArcaneOtpInputState extends State<ArcaneOtpInput> {
     return ArcaneFieldScope.bind(
       context,
       owner,
-      !owner._indexed
+      // Neubrutalism and NeuComic print every code in a row of slots.
+      !owner._indexed &&
+              !Skin.slabs(context.theme) &&
+              context.theme.controls.buttonStyle != ButtonStyleId.neucomic
           ? OtpField(owner, digits, update)
           : OtpSlots._(
               owner,
@@ -209,6 +227,10 @@ class OtpSlots extends Widget {
   final List<String> values;
   final OtpEdit? Function(int index, String raw) edit;
   const OtpSlots._(this.config, this.values, this.edit);
+
+  /// A plain code splits in the middle unless it says where.
+  int? get separatorPosition =>
+      config.separatorPosition ?? (config._indexed ? null : config.length ~/ 2);
   String name(int i, String? label) =>
       '${config.label ?? label ?? "Verification code"}, digit ${i + 1} of ${values.length}';
 }

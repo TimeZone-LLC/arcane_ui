@@ -28,6 +28,10 @@ class PanelExtent {
 
   const PanelExtent.pixels(double value) : this._(value, PanelUnit.pixels);
   const PanelExtent.fraction(double value) : this._(value, PanelUnit.fraction);
+
+  /// The shortest of [operands].
+  const PanelExtent.least(List<PanelExtent> operands)
+    : this._(1, PanelUnit.minimum, operands);
   const PanelExtent._(this.value, this.unit, [this.operands = const []]);
 
   static PanelExtent? parse(String? input) {

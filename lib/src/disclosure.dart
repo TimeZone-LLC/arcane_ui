@@ -392,7 +392,7 @@ class _AccordionState extends State<ArcaneAccordion> {
       gap: face?.gap ?? 8,
       children: [
         for (final (i, item) in widget.items.indexed) ...[
-          if (i > 0 && face != null && (face.bold || face.simple)) face.divider,
+          if (i > 0 && face != null && face.ruled) face.divider,
           _row(i, item),
         ],
       ],

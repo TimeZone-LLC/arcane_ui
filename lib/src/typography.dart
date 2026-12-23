@@ -1,5 +1,9 @@
+import 'dart:math' as math;
+
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart' show Border, EdgeInsets;
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 import 'package:characters/characters.dart';
 import 'package:meta/meta.dart';
@@ -67,6 +71,8 @@ enum TextAlign { left, right, center, justify, start, end }
 
 enum TextDecoration { none, underline, overline, lineThrough }
 
+enum TextDecorationStyle { solid, dashed }
+
 enum TextTransform { none, uppercase, lowercase, capitalize }
 
 enum FontFamily { sans, heading, mono, inherit }
@@ -123,7 +129,7 @@ enum TextColor {
   int resolve(Palette p) => switch (this) {
     secondary => p.roles?.cardForeground ?? p.ink,
     muted || mutedForeground || subtle || faint || onSurfaceVariant => p.muted,
-    accent || brandPrimary || brand => p.textInk(p.accent),
+    accent || brandPrimary || brand => p.accentInk,
     brandSecondary => p.muted,
     onPrimary || accentForeground || tooltipForeground => p.onAccent,
     success => p.textInk(p.fill(ButtonVariant.success)),
@@ -287,9 +293,16 @@ class TextStyle {
 
   /// Use equal-width digits when available. A null value inherits the setting.
   final bool? tabularFigures;
+
+  /// Set lower case in the small capitals of the face when it has them.
+  final bool? smallCaps;
   final double? height;
   final TextDecoration? decoration;
+  final TextDecorationStyle? decorationStyle;
   final Color? decorationColor;
+
+  /// Weight of the decoration in pixels.
+  final double? decorationThickness;
   final TextOverflow? overflow;
 
   const TextStyle({
@@ -304,9 +317,12 @@ class TextStyle {
     this.letterSpacing,
     this.wordSpacing,
     this.tabularFigures,
+    this.smallCaps,
     this.height,
     this.decoration,
+    this.decorationStyle,
     this.decorationColor,
+    this.decorationThickness,
     this.overflow,
   });
 
@@ -322,9 +338,12 @@ class TextStyle {
     double? letterSpacing,
     double? wordSpacing,
     bool? tabularFigures,
+    bool? smallCaps,
     double? height,
     TextDecoration? decoration,
+    TextDecorationStyle? decorationStyle,
     Color? decorationColor,
+    double? decorationThickness,
     TextOverflow? overflow,
   }) => TextStyle(
     inherit: inherit ?? this.inherit,
@@ -338,11 +357,30 @@ class TextStyle {
     letterSpacing: letterSpacing ?? this.letterSpacing,
     wordSpacing: wordSpacing ?? this.wordSpacing,
     tabularFigures: tabularFigures ?? this.tabularFigures,
+    smallCaps: smallCaps ?? this.smallCaps,
     height: height ?? this.height,
     decoration: decoration ?? this.decoration,
+    decorationStyle: decorationStyle ?? this.decorationStyle,
     decorationColor: decorationColor ?? this.decorationColor,
+    decorationThickness: decorationThickness ?? this.decorationThickness,
     overflow: overflow ?? this.overflow,
   );
+
+  /// The same style on the pixel grid of its typeface. A line of bitmap type
+  /// also needs whole tracking and a whole height, or it falls between pixels.
+  TextStyle crisp() {
+    final String? family = fontFamily;
+    final double? size = fontSize;
+    if (family == null || size == null) return this;
+    if (!isBitmapFace(family)) return this;
+    final double sharp = crispSize(family, size);
+    final double? line = height;
+    return copyWith(
+      fontSize: sharp,
+      height: line == null ? null : (line * sharp).round() / sharp,
+      letterSpacing: letterSpacing?.roundToDouble(),
+    );
+  }
 
   /// Applies the supplied non-null values, or replaces this style when detached.
   TextStyle merge(TextStyle? other) {
@@ -359,9 +397,12 @@ class TextStyle {
       letterSpacing: other.letterSpacing,
       wordSpacing: other.wordSpacing,
       tabularFigures: other.tabularFigures,
+      smallCaps: other.smallCaps,
       height: other.height,
       decoration: other.decoration,
+      decorationStyle: other.decorationStyle,
       decorationColor: other.decorationColor,
+      decorationThickness: other.decorationThickness,
       overflow: other.overflow,
     );
   }
@@ -386,6 +427,10 @@ class Text extends Widget {
 
   /// Hide purely decorative text such as box-drawing rules from screen readers.
   final bool excludeSemantics;
+
+  /// Runs in the direction of its own words, so that "1 of 5" keeps its order
+  /// on a right-to-left page.
+  final bool ownDirection;
   final TextStyle? style;
   final bool? softWrap;
   final TextRole role;
@@ -406,6 +451,7 @@ class Text extends Widget {
     this.maxLines,
     this.selectable = true,
     this.excludeSemantics = false,
+    this.ownDirection = false,
     this.style,
     this.softWrap,
     this.muted = false,
@@ -413,6 +459,31 @@ class Text extends Widget {
     this.role = TextRole.inline,
     super.key,
   }) : assert(maxLines == null || maxLines > 0);
+
+  /// The same words in the type of the place they stand in.
+  Text inType(FontFamily family, TextStyle style) => Text(
+    data,
+    key: key,
+    family: family,
+    style: style,
+    weight: weight,
+    color: color,
+    textAlign: textAlign,
+    letterSpacing: letterSpacing,
+    decoration: decoration,
+    transform: transform,
+    fontStyle: fontStyle,
+    overflow: overflow,
+    whiteSpace: whiteSpace,
+    maxLines: maxLines,
+    selectable: selectable,
+    excludeSemantics: excludeSemantics,
+    ownDirection: ownDirection,
+    softWrap: softWrap,
+    muted: muted,
+    heading: heading,
+    role: role,
+  );
   const Text.pageTitle(
     String data, {
     TextColor? color = TextColor.primary,
@@ -661,7 +732,7 @@ class Text extends Widget {
          style: style,
          softWrap: softWrap,
          key: key,
-         decoration: TextDecoration.none,
+         decoration: TextDecoration.underline,
          role: TextRole.inline,
          heading: false,
        );
@@ -704,39 +775,118 @@ class Text extends Widget {
     };
   }
 
+  /// Words without a style of their own, which a control draws as its label.
+  String? get bare =>
+      this is! TextSpan &&
+          role == TextRole.inline &&
+          !heading &&
+          !muted &&
+          !excludeSemantics &&
+          size == null &&
+          weight == null &&
+          color == null &&
+          family == null &&
+          fontStyle == null &&
+          decoration == null &&
+          style == null
+      ? displayed
+      : null;
+
   bool get wrap =>
       whiteSpace != WhiteSpace.nowrap &&
       whiteSpace != WhiteSpace.pre &&
       softWrap != false;
   TextStyle resolve(ArcaneTheme theme) {
     // Inline labels inherit the line spacing of their component sheet.
-    final sheet = theme.controls?.buttonStyle;
+    final sheet = theme.controls.buttonStyle;
     final plain =
-        sheet != null &&
         role == TextRole.inline &&
         !heading &&
         size == null &&
-        style == null;
+        (style == null || style?.decorationStyle != null);
     // The component sheets style heading2/3 as h3/h4. The display
     // typeface belongs to page titles and article headings.
     final subsection =
-        sheet != null &&
-        ((role == TextRole.subsection && size == FontSize.xl2) ||
+        ((role == TextRole.subsection &&
+                size == FontSize.xl2 &&
+                sheet != ButtonStyleId.win95) ||
             (role == TextRole.minorHeading && size == FontSize.xl)) &&
         heading &&
         family == null;
-    final tracking = !subsection
-        ? null
-        : switch (sheet) {
-            ButtonStyleId.minimalism => -.045,
-            ButtonStyleId.neubrutalism || ButtonStyleId.neucomic => -.02,
-            _ => null,
-          };
+    // A strong line above the size of the text is the title of a card or a
+    // price. NeuComic letters it, and Bangers needs more height than Inter.
+    final bool lettered =
+        sheet == ButtonStyleId.neucomic &&
+        role == TextRole.inline &&
+        !heading &&
+        family == null &&
+        style == null &&
+        (size?.scale ?? 1) > 1 &&
+        (weight?.value ?? 400) >= 600;
+    // The 1 and the 7 of Bangers are too much alike for a price.
+    final bool figures = lettered && data.contains(RegExp('[0-9]'));
+    final bool studio = sheet == ButtonStyleId.studio;
     final pixels =
         style?.fontSize ??
         (size == null && heading
             ? theme.headingSize
-            : theme.bodySize * (size?.scale ?? 1));
+            : studio
+            ? _denseSize(theme)
+            : theme.bodySize *
+                  (size?.scale ?? 1) *
+                  (figures
+                      ? 1.2
+                      : lettered
+                      ? 1.4
+                      : 1));
+    final book = sheet == ButtonStyleId.knowledgeBase;
+    final shadcn = sheet == ButtonStyleId.shadcn;
+    // Headings in Minimalism stand out by size alone. Shadcn and Studio set
+    // none above semibold.
+    final FontWeight emphasis = heading && sheet == ButtonStyleId.minimalism
+        ? FontWeight.w500
+        : heading && (shadcn || studio) && weight == FontWeight.bold
+        ? FontWeight.w600
+        : weight ??
+              (!heading
+                  ? FontWeight.normal
+                  : book || shadcn || studio
+                  ? FontWeight.w600
+                  : FontWeight.bold);
+    // Bangers has one weight and leans into its neighbors. Small headings
+    // read better in the lettering of the controls.
+    final bool comic =
+        lettered ||
+        sheet == ButtonStyleId.neucomic && heading && family == null;
+    // Neubrutalism prints labels in the face of its controls.
+    final printed =
+        sheet == ButtonStyleId.neubrutalism &&
+        family == null &&
+        this is! TextSpan &&
+        emphasis.value >= 500;
+    // Its strong titles take the wide display face, which needs room to stay
+    // legible. Large titles in a book take the light display cut, which has no
+    // bold.
+    final bool display = book
+        ? heading && !subsection && family == null && pixels >= 26
+        : comic
+        ? !figures && pixels >= 18
+        : printed && emphasis.value >= 600 && pixels > theme.bodySize * 1.1;
+    final double? tracking = comic && display
+        ? .015
+        : letterSpacing?.em ??
+              switch (sheet) {
+                ButtonStyleId.shadcn when heading => -.025,
+                ButtonStyleId.minimalism when subsection => -.03,
+                ButtonStyleId.minimalism when heading => -.035,
+                ButtonStyleId.neubrutalism ||
+                ButtonStyleId.arcane when subsection => -.02,
+                _ => null,
+              };
+    final link =
+        sheet == ButtonStyleId.neubrutalism &&
+        decoration == TextDecoration.underline &&
+        color == TextColor.accent;
     // Win95 uses window text for paragraphs, including color swatches.
     // Explicit TextStyle overrides still apply in the merge below.
     final windowText =
@@ -747,35 +897,53 @@ class Text extends Widget {
             color == TextColor.infoForeground);
     final base = TextStyle(
       color: Color(
-        windowText
+        windowText || link
             ? theme.colors.ink
             : color?.resolve(theme.colors) ??
                   (muted ? theme.colors.muted : theme.colors.ink),
       ),
       fontSize: pixels,
-      fontWeight: weight ?? (heading ? FontWeight.bold : FontWeight.normal),
+      fontWeight: (book || comic) && display
+          ? FontWeight.normal
+          : comic || link || printed && !heading
+          ? FontWeight.bold
+          : emphasis,
+      // Old-style zeros read as letters in a title, a price or a count.
+      tabularFigures:
+          book && (display || emphasis.value >= FontWeight.w600.value)
+          ? false
+          : null,
       height:
-          lineHeight?.scale ??
-          (plain
+          (studio && lineHeight != null
+              ? (pixels * lineHeight!.scale).roundToDouble() / pixels
+              : lineHeight?.scale) ??
+          (lettered
+              ? 1.15
+              : plain
               ? switch (sheet) {
                   ButtonStyleId.neucomic => 1.5,
                   ButtonStyleId.neubrutalism => 1.7,
+                  ButtonStyleId.win95 => 20 / 14,
+                  ButtonStyleId.studio => Skin(theme).denseLeading,
                   _ => 1.6,
                 }
               : null),
       fontFamily: switch (family) {
-        FontFamily.mono => theme.fonts?.mono ?? 'monospace',
-        FontFamily.sans => theme.fonts?.sans ?? 'sans-serif',
+        FontFamily.mono => theme.typefaces.mono,
+        FontFamily.sans => theme.typefaces.sans,
         FontFamily.heading => theme.fonts?.headingOrSans ?? theme.font,
+        null when display => theme.typefaces.headingOrSans,
+        null when comic || printed => theme.typefaces.controlOrSans,
         null when subsection && sheet != ButtonStyleId.neubrutalism =>
           theme.font,
-        null when heading => theme.fonts?.headingOrSans ?? theme.font,
+        // The bitmap title face has no strike this small.
+        null when sheet == ButtonStyleId.win95 && pixels < 17 => theme.font,
+        null when heading && !book => theme.fonts?.headingOrSans ?? theme.font,
         _ => theme.font,
       },
-      letterSpacing: (letterSpacing?.em ?? tracking) == null
-          ? null
-          : pixels * (letterSpacing?.em ?? tracking!),
+      letterSpacing: tracking == null ? null : pixels * tracking,
       decoration: decoration,
+      decorationThickness: link ? 2 : null,
       fontStyle: fontStyle,
     );
     return base
@@ -785,7 +953,29 @@ class Text extends Widget {
               overflow ??
               style?.overflow ??
               (maxLines == null ? null : TextOverflow.ellipsis),
-        );
+        )
+        .crisp();
+  }
+
+  /// Whole pixels, and nothing more than two under the small body size of
+  /// Studio. Its headings climb in short steps, because a dense page tells them
+  /// apart by weight.
+  double _denseSize(ArcaneTheme theme) {
+    final int? step = switch (size) {
+      FontSize.lg => 1,
+      FontSize.xl when heading => 2,
+      FontSize.xl2 when heading => 3,
+      FontSize.xl3 when heading => 5,
+      FontSize.xl4 when heading => 6,
+      FontSize.xl5 || FontSize.hero when heading => 7,
+      FontSize.mega when heading => 11,
+      _ => null,
+    };
+    if (step != null) return theme.bodySize + step;
+    final double pixels = theme.bodySize * (size?.scale ?? 1);
+    return pixels < theme.bodySize
+        ? math.max(theme.bodySize - 2, pixels.ceilToDouble())
+        : pixels.roundToDouble();
   }
 }
 
@@ -824,4 +1014,16 @@ class RichText extends Widget {
     this.role = TextRole.inline,
     super.key,
   });
+
+  /// [style] on the pixel grid when the runs inherit a bitmap typeface.
+  TextStyle? styled(ArcaneTheme theme) {
+    final TextStyle? style = this.style;
+    if (style == null || !isBitmapFace(style.fontFamily ?? theme.font)) {
+      return style;
+    }
+    return TextStyle(
+      fontFamily: theme.font,
+      fontSize: theme.bodySize,
+    ).merge(style).crisp();
+  }
 }

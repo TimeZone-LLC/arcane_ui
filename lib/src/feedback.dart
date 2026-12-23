@@ -108,7 +108,18 @@ class _PromptState extends State<_Prompt> {
       showCloseButton: false,
       showTitleCloseButton: true,
       onClose: dismiss,
-      children: [?w.icon, Text(w.message)],
+      children: [
+        if (w.icon case final ArcaneGlyph icon)
+          // A stamped mark keeps its width in a column that stretches.
+          Skin.slabs(context.theme)
+              ? Row(
+                  children: [
+                    cardMark(context.theme, icon, danger: w.destructive),
+                  ],
+                )
+              : icon,
+        Text(w.message),
+      ],
       actions: [
         // Native and web focus the first action. Never default to deletion.
         if (w.cancel != null)
@@ -194,6 +205,7 @@ class ArcaneEmptyState extends StatelessWidget {
     final themed = themedEmptyState(this, context.theme);
     if (themed != null) return themed;
     final compact = variant == EmptyStateStyle.compact;
+    final TextAlign align = compact ? TextAlign.start : TextAlign.center;
     final gap = switch (size) {
       EmptyStateSize.sm => 6.0,
       EmptyStateSize.md => 10.0,
@@ -207,8 +219,18 @@ class ArcaneEmptyState extends StatelessWidget {
       spacing: gap,
       children: [
         ?icon,
-        Text(title, heading: true),
-        if (description != null) Text(description!, muted: true),
+        Text(
+          title,
+          heading: true,
+          size: switch (size) {
+            EmptyStateSize.sm => FontSize.lg,
+            EmptyStateSize.md => FontSize.xl,
+            EmptyStateSize.lg => FontSize.xl2,
+          },
+          textAlign: align,
+        ),
+        if (description != null)
+          Text(description!, muted: true, textAlign: align),
         if (action != null || secondaryAction != null)
           Wrap(
             alignment: compact ? WrapAlignment.start : WrapAlignment.center,
@@ -262,6 +284,12 @@ int _mix(int base, int accent, int percent) {
               100)
           .round();
   return 0xff000000 | (channel(16) << 16) | (channel(8) << 8) | channel(0);
+}
+
+/// A short neutral label.
+class Badge extends ArcaneStatusBadge {
+  const Badge({required super.label, super.key})
+    : super(variant: BadgeVariant.secondary, showDot: false);
 }
 
 class ArcaneStatusBadge extends Widget {
@@ -667,13 +695,33 @@ class _AlertState extends State<ArcaneAlert> {
 class AlertBody extends Widget {
   final ArcaneAlert alert;
   final VoidCallback? dismiss;
-  const AlertBody(this.alert, this.dismiss);
+
+  /// A toast floats above the page, and an alert is part of it.
+  final bool floating;
+  const AlertBody(this.alert, this.dismiss, {this.floating = false});
+  String get _dismissal => 'Dismiss ${alert.title ?? 'alert'}';
+
   List<Widget> get actions => [
     ?alert.action,
     if (dismiss != null)
       Button.outline(
         label: 'Dismiss',
-        semanticLabel: 'Dismiss ${alert.title ?? 'alert'}',
+        semanticLabel: _dismissal,
+        onPressed: dismiss,
+      ),
+  ];
+
+  /// Small actions that stand beside the message instead of under it.
+  List<Widget> get inlineActions => [
+    if (alert.action case final Button action)
+      Button.from(action, size: ButtonSize.sm)
+    else
+      ?alert.action,
+    if (dismiss != null)
+      Button.ghost(
+        icon: ArcaneIcon.x(),
+        size: ButtonSize.iconSm,
+        semanticLabel: _dismissal,
         onPressed: dismiss,
       ),
   ];

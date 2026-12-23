@@ -2,6 +2,7 @@ import 'package:arcane_ui/src/floating.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
@@ -29,6 +30,9 @@ class ListMarker extends Widget {
   final double size;
   final String? label;
   final bool circular;
+
+  /// Print the glyph on a square tile of this color, outlined in [line].
+  final Color? fill, line;
   const ListMarker({
     required this.glyph,
     required this.color,
@@ -36,8 +40,45 @@ class ListMarker extends Widget {
     this.label,
     this.circular = false,
     super.key,
-  }) : assert(size > 0);
+  }) : fill = null,
+       line = null,
+       assert(size > 0);
+
+  const ListMarker.tile({
+    required this.glyph,
+    required this.color,
+    required this.size,
+    required Color this.fill,
+    required Color this.line,
+    this.label,
+    super.key,
+  }) : circular = false,
+       assert(size > 0);
 }
+
+ListMarker _tile(
+  ArcaneTheme theme,
+  ArcaneGlyph glyph,
+  double size, {
+  int? fill,
+  int? ink,
+  String? label,
+}) {
+  final skin = Skin(theme);
+  final p = skin.palette;
+  final paint = fill ?? p.primary;
+  return ListMarker.tile(
+    glyph: glyph,
+    label: label,
+    size: size,
+    fill: Color(paint),
+    line: Color(skin.keyInk(paint)),
+    color: Color(ink ?? Skin.readable(p.primaryForeground, paint)),
+  );
+}
+
+bool _penned(ArcaneTheme theme) =>
+    theme.controls.buttonStyle == ButtonStyleId.knowledgeBase;
 
 class ArcaneCheckItem extends StatelessWidget {
   final String text;
@@ -58,25 +99,37 @@ class ArcaneCheckItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.theme.colors;
-    final size = fontSize ?? 14;
-    return Row(
+    final theme = context.theme;
+    final palette = theme.colors;
+    final double size =
+        fontSize ??
+        (theme.controls.buttonStyle == ButtonStyleId.studio
+            ? theme.bodySize
+            : 14);
+    final Text words = Text(
+      text,
+      style: TextStyle(color: textColor, fontSize: size, height: 1.5),
+    );
+    return MarkRow(
+      room: 4,
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: gap ?? 8,
-      children: [
-        ListMarker(
-          glyph: icon.glyph,
-          color: iconColor ?? Color(palette.textInk(palette.accent)),
-          size: size * 1.5,
-        ),
-        Flexible(
-          child: Text(
-            text,
-            style: TextStyle(color: textColor, fontSize: size, height: 1.5),
-          ),
-        ),
-      ],
+      mark: Skin.slabs(theme)
+          ? _tile(theme, icon.glyph, size * 1.5, fill: iconColor?.value)
+          : ListMarker(
+              glyph: icon.glyph,
+              color: iconColor ?? Color(palette.accentInk),
+              size: size * 1.5,
+            ),
+      // A pen mark stands on a line of the page, and so do its words.
+      words: _penned(theme)
+          ? words
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [words],
+            ),
     );
   }
 }
@@ -157,33 +210,44 @@ class ArcaneFeatureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.theme.colors;
+    final theme = context.theme;
+    final palette = theme.colors;
+    final label = included ? 'Included' : 'Excluded';
     final color = included
         ? includedColor ??
               Color(palette.textInk(palette.fill(ButtonVariant.success)))
         : excludedColor ?? Color(palette.muted);
-    final row = Row(
+    final bool penned = _penned(theme);
+    final MarkRow row = MarkRow(
+      room: 4,
       mainAxisSize: MainAxisSize.min,
-      spacing: 8,
-      children: [
-        ListMarker(
-          glyph: included ? ArcaneIcon.check() : ArcaneIcon.x(),
-          label: included ? 'Included' : 'Excluded',
-          size: iconSize ?? 18,
-          color: color,
-          circular: circularIcon,
-        ),
-        Flexible(
-          child: Text(
-            feature,
-            size: FontSize.sm,
-            muted: !included,
-            decoration: !included && strikethrough
-                ? TextDecoration.lineThrough
-                : null,
-          ),
-        ),
-      ],
+      crossAxisAlignment: penned
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      mark: Skin.slabs(theme) && circularIcon
+          ? _tile(
+              theme,
+              included ? ArcaneIcon.check() : ArcaneIcon.x(),
+              iconSize ?? 20,
+              label: label,
+              fill: included ? includedColor?.value : theme.colors.roles!.muted,
+              ink: included ? null : color.value,
+            )
+          : ListMarker(
+              glyph: included ? ArcaneIcon.check() : ArcaneIcon.x(),
+              label: label,
+              size: iconSize ?? (penned ? 22 : 18),
+              color: color,
+              circular: circularIcon && !penned,
+            ),
+      words: Text(
+        feature,
+        size: FontSize.sm,
+        muted: !included,
+        decoration: !included && strikethrough
+            ? TextDecoration.lineThrough
+            : null,
+      ),
     );
     return tooltip == null || tooltip!.isEmpty
         ? row

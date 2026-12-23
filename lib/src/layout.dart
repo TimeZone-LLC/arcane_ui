@@ -1,9 +1,19 @@
+import 'dart:math' as math;
+
+import 'package:arcane_ui/card_face.dart';
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/src/ascii_panel.dart';
 import 'package:arcane_ui/src/ascii_widgets.dart';
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/components.dart';
+import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/indicators.dart';
+import 'package:arcane_ui/src/running_head.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/screens.dart';
 import 'package:arcane_ui/src/selection.dart';
 import 'package:arcane_ui/src/structure.dart';
+import 'package:arcane_ui/src/views.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
@@ -70,7 +80,7 @@ class ButtonGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final id = context.theme.controls?.buttonStyle;
+    final id = context.theme.controls.buttonStyle;
     final actions = vertical
         ? Collection(gap: spacing, children: children)
         : id == ButtonStyleId.neucomic
@@ -81,7 +91,7 @@ class ButtonGroup extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: children,
           );
-    return id == ButtonStyleId.neucomic || id == ButtonStyleId.neubrutalism
+    return id == ButtonStyleId.neubrutalism
         ? _actionSurface(
             context.theme,
             panel: false,
@@ -96,62 +106,34 @@ class ButtonPanel extends StatelessWidget {
   final List<Widget> children;
   final MainAxisAlignment mainAxisAlignment;
   final double gap;
-  final bool responsive;
   final EdgeInsets? padding;
 
   const ButtonPanel({
     required this.children,
     this.mainAxisAlignment = MainAxisAlignment.end,
     this.gap = 8,
-    this.responsive = true,
     this.padding,
     super.key,
   });
 
+  // A panel is measured inside the surrounding content. The actions wrap
+  // only when they cannot fit the available line.
   @override
-  Widget build(BuildContext context) {
-    final style = context.theme.controls?.buttonStyle;
-    if (style != null) {
-      // A panel is measured inside the surrounding content. Stack only
-      // when the individual actions cannot fit the available line.
-      return _actionSurface(
-        context.theme,
-        panel: true,
-        padding: padding,
-        child: Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: children,
-        ),
-      );
-    }
-    final actions = ArcaneToolbar(
+  Widget build(BuildContext context) => _actionSurface(
+    context.theme,
+    panel: true,
+    padding: padding,
+    child: Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: children,
-      mainAxisAlignment: mainAxisAlignment,
-      gap: gap,
-    );
-    return Padding(
-      padding: padding ?? EdgeInsets.zero,
-      child: responsive
-          ? ResponsiveBuilder(
-              builder: (_, size) => size == WidthClass.compact
-                  ? Collection(gap: gap, children: children)
-                  : actions,
-            )
-          : actions,
-    );
-  }
-}
-
-class _ToolbarCommand extends Button {
-  _ToolbarCommand(super.button) : super.from();
+    ),
+  );
 }
 
 class ArcaneToolbar extends StatelessWidget {
-  static bool isCommand(Button action) => action is _ToolbarCommand;
-
   final List<Widget> children;
   final MainAxisAlignment mainAxisAlignment;
   final CrossAxisAlignment crossAxisAlignment;
@@ -167,70 +149,235 @@ class ArcaneToolbar extends StatelessWidget {
     super.key,
   });
 
+  /// The bar has the outline, so its buttons drop theirs.
+  static Widget _withoutOutline(Widget child) => switch (child) {
+    Button(variant: ButtonVariant.outline) when child.runtimeType == Button =>
+      Button.from(child, variant: ButtonVariant.ghost),
+    IconButton(variant: ButtonVariant.outline)
+        when child.runtimeType == IconButton =>
+      IconButton.ghost(
+        icon: child.icon,
+        onPressed: child.onPressed,
+        preserveDefaultAction: child.preserveDefaultAction,
+        onNavigate: child.onNavigate,
+        size: child.size,
+        disabled: child.disabled,
+        loading: child.loading,
+        href: child.href,
+        tooltip: child.tooltip,
+        semanticLabel: child.semanticLabel,
+        key: child.key,
+      ),
+    _ => child,
+  };
+
   @override
-  Widget build(BuildContext context) => _actionSurface(
-    context.theme,
-    panel: false,
-    padding: padding,
-    child: Wrap(
-      spacing: gap,
-      runSpacing: gap,
-      alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
-      crossAxisAlignment: switch (crossAxisAlignment) {
-        CrossAxisAlignment.start => WrapCrossAlignment.start,
-        CrossAxisAlignment.end => WrapCrossAlignment.end,
-        _ => WrapCrossAlignment.center,
-      },
-      children: context.theme.controls?.buttonStyle == ButtonStyleId.win95
-          ? [
-              for (final child in children)
-                if (child is Button && child.runtimeType == Button)
-                  _ToolbarCommand(child)
-                else
-                  child,
-            ]
-          : children,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool classic = Skin.covers(theme) && Skin(theme).classic;
+    final double space = switch (theme.controls.buttonStyle) {
+      ButtonStyleId.win95 when classic => 2,
+      ButtonStyleId.studio => math.min(gap, 4),
+      _ => gap,
+    };
+    return _actionSurface(
+      theme,
+      panel: false,
+      bare: WithinHead.of(context),
+      padding: padding,
+      child: Wrap(
+        spacing: space,
+        runSpacing: space,
+        alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
+        crossAxisAlignment: switch (crossAxisAlignment) {
+          CrossAxisAlignment.start => WrapCrossAlignment.start,
+          CrossAxisAlignment.end => WrapCrossAlignment.end,
+          _ => WrapCrossAlignment.center,
+        },
+        children: classic
+            ? [
+                // The ridge a toolbar is dragged by.
+                SizedBox(
+                  width: 7,
+                  height: 24,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(1, 1, 3, 1),
+                    child: beveled(
+                      theme.colors.roles!,
+                      Bevel.band,
+                      child: const SizedBox(width: 1, height: 20),
+                    ),
+                  ),
+                ),
+                ...children,
+              ]
+            : theme.controls.buttonStyle == ButtonStyleId.shadcn ||
+                  theme.controls.buttonStyle == ButtonStyleId.studio
+            ? [for (final child in children) _withoutOutline(child)]
+            : children,
+      ),
+    );
+  }
+}
+
+/// Actions of a page header or a [bar]. A header that ends in a rule leaves out
+/// the rules a toolbar would add beside it, and a bar that is a surface of its
+/// own leaves out the frame.
+class HeaderTools extends StatelessWidget {
+  final List<Widget> children;
+  final MainAxisAlignment mainAxisAlignment;
+  final bool bar;
+  const HeaderTools({
+    required this.children,
+    this.mainAxisAlignment = MainAxisAlignment.start,
+    this.bar = false,
+    super.key,
+  });
+
+  /// The gap of tools without a toolbar around them.
+  double? _gap(ArcaneTheme theme) {
+    final bool covered = bar && Skin.covers(theme);
+    return switch (theme.controls.buttonStyle) {
+      ButtonStyleId.minimalism => 8,
+      ButtonStyleId.arcane when covered => 4,
+      ButtonStyleId.studio => 4,
+      ButtonStyleId.neon || ButtonStyleId.neubrutalism when covered => 8,
+      ButtonStyleId.win95 when covered => 2,
+      ButtonStyleId.shadcn when bar => 8,
+      _ => null,
+    };
+  }
+
+  /// Width of the tools in [bounds] when every one of them is a bare icon.
+  double bareWidth(ArcaneTheme theme, BoxConstraints bounds) {
+    final double scale = math.max(1, bounds.textScale);
+    final Skin? skin = Skin.covers(theme) ? Skin(theme) : null;
+    double button(ButtonSize size) => <double>[
+      theme.controlHeight(size),
+      if (bounds.touch) 48,
+      // The brackets around the icon grow with the text.
+      if (skin?.ascii ?? false) 16 + 23.2 * scale,
+    ].reduce(math.max);
+    // Only the panel of NeuComic has a frame and padding at its sides.
+    final double frame = skin?.comic ?? false ? 18 : 0;
+    return children.fold(
+      frame + (_gap(theme) ?? 8) * (children.length - 1),
+      (double width, Widget tool) =>
+          width +
+          switch (tool) {
+            ArcaneGlyph(:final IconSize size) =>
+              size.pixels * (skin?.studio ?? false ? scale : 1),
+            IconButton(:final ButtonSize size) => button(size),
+            Button(:final ButtonSize size) => button(size),
+            _ => 0,
+          },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final double? gap = _gap(theme);
+    if (gap != null) {
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        alignment: WrapAlignment.values.byName(mainAxisAlignment.name),
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: children,
+      );
+    }
+    final Widget tools = ArcaneToolbar(
+      mainAxisAlignment: mainAxisAlignment,
+      children: children,
+    );
+    return !bar && theme.controls.buttonStyle == ButtonStyleId.knowledgeBase
+        ? WithinHead(child: tools)
+        : tools;
+  }
 }
 
 Widget _actionSurface(
   ArcaneTheme theme, {
   required bool panel,
+  bool bare = false,
   required EdgeInsets? padding,
   required Widget child,
 }) {
-  final id = theme.controls?.buttonStyle, p = theme.colors.roles;
-  if (id == null || p == null) {
+  if (!Skin.covers(theme)) {
     return Padding(padding: padding ?? EdgeInsets.zero, child: child);
   }
-  final modern = id == ButtonStyleId.minimalism || id == ButtonStyleId.shadcn;
-  final brutal = id == ButtonStyleId.neubrutalism;
-  final bold = brutal || id == ButtonStyleId.neucomic;
-  final classic = id == ButtonStyleId.win95;
-  final outline = brutal || !panel && (classic || id == ButtonStyleId.neon);
-  final edge = Color(brutal && p.isDark ? 0xff080808 : p.border);
-  final offset = p.isDark ? 3.0 : 5.0;
-  final inset = bold
-      ? const EdgeInsets.all(8)
-      : panel
-      ? const EdgeInsets.symmetric(vertical: 8)
-      : EdgeInsets.symmetric(
-          horizontal: modern ? 8 : 10,
-          vertical: modern ? 4 : 6,
-        );
+  final skin = Skin(theme);
+  if (!panel && (skin.ascii || skin.book)) {
+    final Widget row = padding == null
+        ? child
+        : Padding(padding: padding, child: child);
+    if (bare) return row;
+    return skin.ascii
+        ? AsciiBar(rule: AsciiBarRule.dashed, child: row)
+        : RunningHead(
+            padding: padding ?? const EdgeInsets.fromLTRB(0, 4, 0, 6),
+            child: child,
+          );
+  }
+  final p = skin.palette;
+  const bar = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+  final (EdgeInsets inset, int? fill, double border) = switch (skin.style) {
+    ButtonStyleId.minimalism => (
+      const EdgeInsets.symmetric(vertical: 6),
+      null,
+      1,
+    ),
+    ButtonStyleId.win95 => (EdgeInsets.zero, null, 0),
+    ButtonStyleId.neon => (bar, p.card, 1),
+    ButtonStyleId.shadcn => (const EdgeInsets.all(3), p.background, 1),
+    ButtonStyleId.neucomic => (const EdgeInsets.all(6), p.card, 3),
+    ButtonStyleId.neubrutalism => (const EdgeInsets.all(8), p.card, 3),
+    ButtonStyleId.ascii || ButtonStyleId.knowledgeBase => (bar, null, 0),
+    ButtonStyleId.arcane => (const EdgeInsets.all(6), p.muted, 1),
+    ButtonStyleId.studio => (const EdgeInsets.all(4), p.card, 1),
+  };
+  if (skin.comic) {
+    return Container(
+      padding: padding ?? (panel ? null : inset),
+      decoration: panel ? null : ComicDecoration.panel(skin.inks),
+      child: child,
+    );
+  }
+  if (skin.classic && !panel) {
+    return beveled(
+      p,
+      Bevel.band,
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+      child: child,
+    );
+  }
+  // Only Neubrutalism keeps its toolbar surface around an action row.
+  final surface = !panel || skin.brutal;
+  final edge = Color(skin.outlineInk);
   return Container(
-    padding: padding ?? inset,
-    constraints: classic && !panel ? const BoxConstraints(minHeight: 48) : null,
+    padding:
+        padding ??
+        (panel && !skin.brutal
+            ? const EdgeInsets.symmetric(vertical: 8)
+            : inset),
     decoration: BoxDecoration(
-      color: (classic || id == ButtonStyleId.neon) && !panel
-          ? Color(p.background)
-          : brutal || !panel && id == ButtonStyleId.ascii
-          ? Color(p.card)
+      color: surface && fill != null ? Color(fill) : null,
+      border: !surface || border == 0
+          ? null
+          : skin.minimal
+          ? Border.ruled(color: Color(p.foreground), foot: edge)
+          : Border.all(color: edge, width: border),
+      borderRadius: !surface
+          ? null
+          : skin.neon
+          ? Radius.sm
+          : skin.arcane || skin.shadcn || skin.studio
+          ? Radius.md
           : null,
-      border: outline ? Border.all(color: edge, width: brutal ? 3 : 1) : null,
-      boxShadow: brutal
-          ? [BoxShadow(color: edge, offsetX: offset, offsetY: offset)]
+      boxShadow: skin.brutal
+          ? [BoxShadow(color: edge, offsetX: 5, offsetY: 5)]
           : null,
     ),
     child: child,
@@ -274,6 +421,7 @@ class FormHeader extends StatelessWidget {
       builder: (_, size) => size == WidthClass.compact
           ? Collection(gap: 8, children: [heading, action])
           : Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 12,
               children: [
@@ -311,26 +459,55 @@ class Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? name = titleText, note = subtitleText;
+    // ShadCN and Studio name the card at the size of their other cards.
+    final bool panel =
+        card &&
+        switch (context.theme.controls.buttonStyle) {
+          ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+          _ => false,
+        };
     final header =
         title != null ||
         subtitle != null ||
         titleText != null ||
         subtitleText != null ||
         trailing != null;
+    final bool dense =
+        context.theme.controls.buttonStyle == ButtonStyleId.studio;
     final body = Collection(
-      gap: gap,
+      gap: dense ? math.min(gap, context.theme.gap * 1.5) : gap,
       children: [
         if (header)
           FormHeader(
             title:
-                title ?? (titleText == null ? null : Text.heading2(titleText!)),
-            subtitle: subtitle,
-            subtitleText: subtitleText,
+                title ??
+                (name == null
+                    ? null
+                    : panel
+                    ? Text(
+                        name,
+                        heading: true,
+                        size: FontSize.base,
+                        weight: FontWeight.w600,
+                      )
+                    : Text.heading2(name)),
+            subtitle:
+                subtitle ??
+                (panel && note != null
+                    ? Text(note, size: FontSize.sm, muted: true)
+                    : null),
+            subtitleText: note,
             trailing: trailing,
           ),
         if (header && showDivider && children.isNotEmpty)
-          const ArcaneSeparator.subtle(),
-        ...children,
+          ArcaneSeparator(
+            variant:
+                context.theme.controls.buttonStyle == ButtonStyleId.neubrutalism
+                ? SeparatorVariant.standard
+                : SeparatorVariant.subtle,
+          ),
+        ...dense ? Tile.listed(children) : children,
       ],
     );
     return card ? Card(child: body) : body;
@@ -491,7 +668,7 @@ class ArcanePage extends Widget {
       if (actions.isNotEmpty)
         ControlGroup(
           label: 'Page actions',
-          child: ArcaneToolbar(children: actions),
+          child: HeaderTools(children: actions),
         ),
       const ArcaneSeparator(),
       body,
@@ -831,8 +1008,14 @@ class ArcaneBox extends StatelessWidget {
     final theme = context.theme;
     final colors = theme.colors;
     final fill = background?.resolve(colors);
+    // The card constructor takes the frame of the other Shadcn cards.
+    final bool framed =
+        theme.controls.buttonStyle == ButtonStyleId.shadcn &&
+        background == Background.card &&
+        border == BorderPreset.subtle;
     final stroke = switch (border) {
       null || BorderPreset.none => null,
+      BorderPreset.subtle when framed => theme.borderColor,
       BorderPreset.subtle ||
       BorderPreset.dashedSubtle => colors.roles?.input ?? theme.borderColor,
       BorderPreset.dashedStandard => colors.roles?.border ?? theme.borderColor,
@@ -853,39 +1036,89 @@ class ArcaneBox extends StatelessWidget {
         border == BorderPreset.accentThick ||
         border == BorderPreset.brandThick ||
         border == BorderPreset.focus;
-    final style = theme.controls?.buttonStyle;
+    final style = theme.controls.buttonStyle;
     final ascii = style == ButtonStyleId.ascii && stroke != null;
-    final dark = colors.roles?.isDark ?? false;
+    // The print families draw every frame in ink and never blur a shadow.
+    final CardFace? face = Skin.covers(theme) ? CardFace(theme) : null;
+    final CardFace? print = face?.bold == true ? face : null;
+    final CardFace? book = face?.book == true ? face : null;
+    // The house family stands every panel on a lip.
+    final CardFace? house = face?.arcane == true ? face : null;
+    final int? line = switch (border) {
+      BorderPreset.subtle || BorderPreset.standard => switch (face) {
+        final CardFace face when face.bold || face.arcane || face.studio =>
+          face.outlineInk,
+        final CardFace face when face.book => face.edge,
+        _ => stroke,
+      },
+      // Studio draws an edge where the others cast a shadow.
+      null
+          when face?.studio == true && (shadow ?? Shadow.none) != Shadow.none =>
+        face!.outlineInk,
+      _ => stroke,
+    };
+    BoxShadow offset(double distance) => BoxShadow(
+      color: Color(print!.comic ? print.inks.grain : print.outlineInk),
+      offsetX: distance,
+      offsetY: distance,
+    );
     final content = child ?? Collection(children: children!);
+    // Win95 raises a surface with a bevel. It never blurs a shadow.
+    if (style == ButtonStyleId.win95 &&
+        Skin.covers(theme) &&
+        shadow != null &&
+        shadow != Shadow.none) {
+      return Container(
+        width: width,
+        height: height,
+        constraints: maxWidth == null
+            ? null
+            : BoxConstraints(maxWidth: maxWidth!),
+        margin: margin?.insets,
+        child: beveled(
+          colors.roles!,
+          Bevel.raised,
+          fill: fill,
+          padding: padding?.insets ?? EdgeInsets.zero,
+          child: content,
+        ),
+      );
+    }
     // The original structural shadows use neutral ink and two offset layers.
     BoxShadow shade(double y, double blur, int alpha) =>
         BoxShadow(color: Color(alpha << 24), offsetY: y, blurRadius: blur);
-    // Minimalism uses a fine rule on paper and layered shadows on dark surfaces.
-    final minimal = style == ButtonStyleId.minimalism && !dark
+    // Minimalism has one sheet of paper, so a raised box takes a rule instead.
+    final ThemePalette? minimal = style == ButtonStyleId.minimalism
         ? colors.roles
         : null;
     final shadows = switch (shadow) {
       null || Shadow.none => null,
+      _ when style == ButtonStyleId.studio => null,
+      Shadow.xs when print != null => [offset(1)],
+      Shadow.sm when print != null => [offset(2)],
+      Shadow.md when print != null => [offset(3)],
+      Shadow.lg when print != null => [offset(5)],
+      Shadow.xl when print != null => [offset(8)],
+      Shadow.xs || Shadow.sm || Shadow.md when house != null => house.shadows,
+      Shadow.lg || Shadow.xl when house != null => house.lift(floating: true),
+      Shadow.xs || Shadow.sm when book != null => book.stack(2),
+      Shadow.md when book != null => book.stack(3),
+      Shadow.lg when book != null => book.stack(4),
+      Shadow.xl when book != null => book.stack(6),
       Shadow.xs || Shadow.sm when minimal != null => null,
       Shadow.md when minimal != null => [
-        BoxShadow(
-          color: Color(minimal.border).withOpacity(.45),
-          spreadRadius: 1,
-        ),
+        BoxShadow(color: Color(minimal.border), offsetY: 1),
       ],
       Shadow.lg || Shadow.xl when minimal != null => [
-        BoxShadow(
-          color: Color(minimal.foreground).withOpacity(.3),
-          offsetY: 12,
-          blurRadius: 40,
-          spreadRadius: -24,
-        ),
+        BoxShadow(color: Color(minimal.foreground), offsetY: 1),
       ],
+      Shadow.md when framed => CardFace(theme).shadows,
       Shadow.xs => [shade(1, 2, 13)],
       Shadow.sm => [shade(1, 3, 26), shade(1, 2, 15)],
       Shadow.md => [shade(4, 6, 26), shade(2, 4, 15)],
       Shadow.lg => [shade(10, 15, 26), shade(4, 6, 13)],
       Shadow.xl => [shade(20, 25, 38), shade(8, 10, 10)],
+      Shadow.card when face != null => face.shadows,
       Shadow.card => [
         BoxShadow(
           color: Color(theme.shadowColor),
@@ -894,6 +1127,14 @@ class ArcaneBox extends StatelessWidget {
         ),
       ],
     };
+    // A framed box is drawn as a panel, which casts no shadow.
+    final bool panel =
+        print != null &&
+        print.comic &&
+        (border == BorderPreset.subtle || border == BorderPreset.standard) &&
+        (borderRadius == null ||
+            borderRadius == Radius.none ||
+            borderRadius == Radius.md);
     return Container(
       width: width,
       height: height,
@@ -902,22 +1143,22 @@ class ArcaneBox extends StatelessWidget {
           : BoxConstraints(maxWidth: maxWidth!),
       margin: margin?.insets,
       padding: ascii ? null : padding?.insets,
-      decoration: BoxDecoration(
-        color: ascii || fill == null ? null : Color(fill),
-        borderRadius: style == ButtonStyleId.neucomic && dark
-            ? Radius.none
-            : borderRadius,
-        border: stroke == null
-            ? null
-            : Border.all(
-                color: Color(ascii ? 0 : stroke),
-                width: thick ? 2 : 1,
-                dashed:
-                    border == BorderPreset.dashedSubtle ||
-                    border == BorderPreset.dashedStandard,
-              ),
-        boxShadow: ascii ? null : shadows,
-      ),
+      decoration: panel
+          ? ComicDecoration.panel(print.inks, fill: fill ?? 0)
+          : BoxDecoration(
+              color: ascii || fill == null ? null : Color(fill),
+              borderRadius: borderRadius,
+              border: line == null
+                  ? null
+                  : Border.all(
+                      color: Color(ascii ? 0 : line),
+                      width: print?.border ?? (thick ? 2 : 1),
+                      dashed:
+                          border == BorderPreset.dashedSubtle ||
+                          border == BorderPreset.dashedStandard,
+                    ),
+              boxShadow: ascii ? null : shadows,
+            ),
       child: ascii
           ? AsciiFrame(
               style: AsciiFrameStyle.diagonal,

@@ -56,8 +56,8 @@ void main() {
         variant: NeubrutalismVariant.neuComic,
       );
       expect(comic.surfaceStyle, ArcaneTheme.neuComic.surfaceStyle);
-      expect(comic.colors.accent, 0xffd42d38);
-      expect(comic.darkColors.accent, 0xffb85c50);
+      expect(comic.colors.accent, NeubrutalismTheme.red.color);
+      expect(comic.darkColors.accent, NeubrutalismTheme.red.color);
       for (final theme in themes) {
         for (final active in [theme, theme.preferences(dark: true)]) {
           for (final color in ArcaneColor.values) {

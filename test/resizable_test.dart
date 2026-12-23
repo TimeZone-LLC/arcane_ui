@@ -28,13 +28,10 @@ void main() {
   }
 
   test('only a free sibling absorbs the full styled divider', () {
-    final face = ResizeFace(
-      ButtonStyleId.neubrutalism,
-      NeubrutalismTheme.yellow.resolve().colors.roles!,
-    );
+    final face = ResizeFace(NeubrutalismTheme.yellow.resolve());
     final group = ArcaneResizable.sidebarLayout(sidebar: child, content: child);
     expect(face.sizedPane(group), 0);
-    expect(face.width(group), 16);
+    expect(face.width(group), 14);
     expect((mount(group).build() as ResizableLayout).extent, 44);
     expect(face.sizedPane(const ArcaneResizable(panels: [other, sidebar])), 1);
     expect(

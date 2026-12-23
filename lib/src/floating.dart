@@ -3,7 +3,9 @@ import 'dart:math' as math;
 
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/screens.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 enum FloatingTrigger {
   /// Show on hover (for tooltips and hovercards)
@@ -330,12 +332,15 @@ class _ArcaneHoverCardState extends State<ArcaneHoverCard> {
   Widget build(BuildContext context) {
     final source = widget;
     bool current() => mounted && identical(source, widget);
+    // A tooltip without words waits for some with its trigger in place.
+    final bool shown =
+        open && !(source.isTextTooltip && source.textContent!.isEmpty);
     return FloatingSurface(
       source,
-      open: open,
+      open: shown,
       passThrough: source._renderer
           ? source.passThrough
-          : hover && open && !_pointerIn,
+          : hover && shown && !_pointerIn,
       change: (next) {
         if (current() && !parentHandlesEvents) change(next);
       },
@@ -565,11 +570,18 @@ class ArcanePopover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool classic = Skin.covers(theme) && Skin(theme).classic;
     return ArcaneHoverCard.popover(
       id: id,
       trigger: trigger,
       content: content,
-      position: position,
+      // Win95 hangs a panel from the leading edge of its button, like a menu.
+      position: switch (position) {
+        FloatingPosition.bottom when classic => FloatingPosition.bottomStart,
+        FloatingPosition.top when classic => FloatingPosition.topStart,
+        _ => position,
+      },
       isOpen: isOpen,
       onOpenChange: onOpenChange,
       showArrow: showArrow,

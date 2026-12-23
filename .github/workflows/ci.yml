@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      packages:
+        description: Branch of the other packages
+        default: main
 
 permissions:
   contents: read
@@ -18,6 +22,15 @@ jobs:
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: '3.13.7'
+      # pub.dev still has the versions before the ten themes.
+      - name: Use the other packages from git
+        env:
+          BRANCH: ${{ inputs.packages || 'main' }}
+        run: |
+          cat > pubspec_overrides.yaml <<END
+          dependency_overrides:
+            arcane_ui_theme: {git: {url: 'https://github.com/TimeZone-LLC/arcane_ui_theme.git', ref: '$BRANCH'}}
+          END
       - run: dart pub get
       - run: dart pub get --directory=doc/demo
       - run: dart analyze

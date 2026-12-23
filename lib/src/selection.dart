@@ -1,5 +1,6 @@
 import 'package:arcane_ui/src/components.dart';
-import 'package:arcane_ui/src/fields.dart' show ArcaneFieldScope;
+import 'package:arcane_ui/src/fields.dart'
+    show ArcaneFieldDescription, ArcaneFieldError, ArcaneFieldScope;
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/overlay.dart';
@@ -439,137 +440,118 @@ class Selector<T> extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ArcaneCombobox<T>(
-    id: id,
-    label: label,
-    value: value,
-    placeholder: placeholder,
-    clearable: canUnselect,
-    disabled: onChanged == null,
-    onChanged: onChanged,
-    options: [
-      for (final item in values)
-        ComboboxOption(value: item, label: labelBuilder(item)),
-    ],
+  Widget build(BuildContext context) => ArcaneFieldScope.bind(
+    context,
+    this,
+    ArcaneCombobox<T>(
+      id: id,
+      label: label,
+      value: value,
+      placeholder: placeholder,
+      clearable: canUnselect,
+      disabled: onChanged == null,
+      onChanged: onChanged,
+      options: [
+        for (final item in values)
+          ComboboxOption(value: item, label: labelBuilder(item)),
+      ],
+    ),
   );
 }
 
-/// Metrics for a searchable select or a date field that opens a dialog.
+/// What a field opens: a list of options, a calendar or a clock.
+enum PickerKind { list, date, time }
+
+/// Metrics for a searchable select or for a date or time field that opens a
+/// dialog.
 class PickerFace {
   final FieldFace field;
   final String? caption;
-  final bool date;
+  final PickerKind kind;
   final VoidCallback? clear;
-  const PickerFace._(this.field, this.caption, this.date, this.clear);
+  const PickerFace._(this.field, this.caption, this.kind, this.clear);
   static PickerFace? resolve(
     ArcaneTheme theme,
     ButtonSize size,
     String? caption, {
-    bool date = false,
+    PickerKind kind = PickerKind.list,
     VoidCallback? clear,
   }) {
     final face = theme.fieldFace(size);
-    if (face == null || size != ButtonSize.md) return null;
-    return PickerFace._(face, caption, date, clear);
+    return face == null ? null : PickerFace._(face, caption, kind, clear);
   }
 
-  bool get inline => date && field.neon;
-  bool get _plain => date && (field.ascii || field.classic || field.neon);
-  bool get _print => field.comic || field.brutal;
-  bool get _small => field.shadcn || field.minimal;
-  double get height {
-    if (inline) return 19;
-    if (field.ascii) return 44;
-    if (field.classic) return 30.4;
-    if (_print) {
-      return date
-          ? 48
-          : field.comic
-          ? 44
-          : 40;
-    }
-    return field.height;
+  /// Space between a picker and what follows it, such as a [note] or a button
+  /// that clears it. The slab of Neubrutalism reaches into it.
+  static double spacing(PickerFace? face, {required bool note}) {
+    if (face == null) return 6;
+    if (face.field.shadcn || face.field.comic) return 8;
+    if (!note) return 0;
+    return face.field.brutal
+        ? 10
+        : face.field.arcane || face.field.studio
+        ? face.field.labelGap
+        : 6;
   }
 
-  double get gap => caption == null || inline || date && field.ascii
+  /// Whether a list of this theme keeps the button that empties it in the
+  /// field, ahead of the arrow. A date field draws it over its icon.
+  static bool holdsClear(ArcaneTheme theme) =>
+      switch (theme.controls.buttonStyle) {
+        ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+        _ => false,
+      };
+  bool get clearsList => clear != null && !date;
+  String get clearLabel => date
+      ? 'Clear date'
+      : caption == null
+      ? 'Clear selection'
+      : 'Clear $caption';
+
+  /// Date and time fields share one design.
+  bool get date => kind != PickerKind.list;
+
+  /// Space under the [caption], which is set like the label of any [field].
+  double get gap => caption == null
       ? 0
+      : field.comic
+      ? 6
+      : field.labelGap;
+  double get padding =>
+      field.minimal || field.arcane || field.studio || field.brutal
+      ? field.paddingX
       : field.classic
-      ? 4.8
-      : 8;
-  double get padding => inline
-      ? 0
-      : field.classic
-      ? (date ? 6.4 : 6)
-      : date && _print
+      ? 6
+      : field.comic
       ? 16
       : 12;
-  double get size => inline
-      ? 13.333
-      : date && field.classic
-      ? 16.8
-      : field.fontSize;
   int get weight => field.brutal ? 600 : field.weight;
-  int get fill => field.ascii
-      ? 0
-      : inline
-      ? 0xffefefef
-      : date && _small
-      ? field.palette.background
-      : field.fill;
-  int get edge => date && field.shadcn ? field.palette.input : field.border;
-  double get labelSize => _plain || field.classic
-      ? 16
-      : field.comic || date && field.brutal
-      ? 12
-      : 14;
-  double get labelLine => _plain
-      ? 25.6
-      : field.comic
-      ? 16.8
-      : field.brutal && date
-      ? 20.4
-      : field.classic || _small
-      ? 20
-      : 17.5;
-  int get labelWeight => _plain
-      ? 400
-      : field.comic
-      ? 800
-      : field.brutal
-      ? (date ? 600 : 700)
-      : 500;
-  int get labelInk =>
-      date && field.brutal ? field.palette.mutedForeground : field.ink;
-  double get tracking => field.comic
-      ? .66
-      : field.brutal
-      ? (date ? .96 : .35)
-      : 0;
-  String get labelFont => field.brutal && date
-      ? field.labelFont
-      : field.ascii
-      ? field.font
-      : field.minimal
-      ? field.labelFont
-      : field.font;
-  bool get uppercase => field.comic || date && field.brutal;
-  double get iconSize => date ? 12 : 16;
-  double get iconOpacity => !date && _small ? .5 : 1;
-  int get iconInk => field.classic || date && (field.comic || field.ascii)
+  int get fill => field.ascii ? 0 : field.fill;
+  double get iconSize => date && (field.comic || field.classic) ? 12 : 16;
+  int get iconInk =>
+      field.classic || field.minimal || field.brutal || date && field.comic
       ? field.ink
+      : field.neon
+      ? field.palette.ring
       : field.palette.mutedForeground;
-  bool get baselineIcon => date && (_small || field.neon || field.ascii);
+  bool get baselineIcon => date && field.ascii;
 
   String get glyph {
-    if (field.ascii) return date ? (clear == null ? '▦' : '×') : '↕';
-    if (date) {
-      return clear == null
-          ? ArcaneIcon.calendar().character
-          : ArcaneIcon.x().character;
+    if (clear != null && date) {
+      return field.ascii ? '×' : ArcaneIcon.x().character;
     }
+    if (field.ascii) {
+      return switch (kind) {
+        PickerKind.list => '⌄',
+        PickerKind.date => '⊞',
+        PickerKind.time => '◷',
+      };
+    }
+    if (kind == PickerKind.time) return ArcaneIcon.clock().character;
+    if (kind == PickerKind.date) return ArcaneIcon.calendar().character;
     return field.classic
         ? '▼'
-        : _small
+        : field.shadcn || field.minimal || field.arcane || field.studio
         ? ArcaneIcon.chevronDown().character
         : ArcaneIcon.chevronsUpDown().character;
   }
@@ -581,7 +563,17 @@ class PickerFace {
 class ChoiceTrigger extends Button {
   final String? dialogId, triggerId;
   final PickerFace? face;
-  final bool expanded;
+  final bool expanded, invalid;
+
+  /// The label is a prompt, because nothing has been chosen.
+  final bool empty;
+
+  /// The label runs in the direction of its own words, so that "08:30 PM"
+  /// keeps its order on a right-to-left page.
+  final bool ownDirection;
+
+  /// The error or the help that the picker shows below its field.
+  final String? note;
 
   const ChoiceTrigger({
     required super.label,
@@ -590,14 +582,41 @@ class ChoiceTrigger extends Button {
     required super.disabled,
     required super.onPressed,
     required this.expanded,
+    this.empty = false,
+    this.ownDirection = false,
+    this.invalid = false,
+    this.note,
     this.dialogId,
     this.triggerId,
     this.face,
   }) : super.outline();
 
+  static String? idFor(String? dialogId) =>
+      dialogId == null ? null : '$dialogId-trigger';
+
   @override
-  String? get id =>
-      triggerId ?? (dialogId == null ? null : '$dialogId-trigger');
+  String? get id => triggerId ?? idFor(dialogId);
+}
+
+/// The parts of one picker, with its dialog last. A host ties the error among
+/// them to the trigger.
+class PickerControl extends StatelessWidget {
+  final List<Widget> children;
+  final double gap;
+  const PickerControl({required this.children, required this.gap});
+
+  ChoiceTrigger get trigger => children.whereType<ChoiceTrigger>().first;
+  ArcaneDialog get panel => children.last as ArcaneDialog;
+
+  // A closed dialog takes no room, so it stays out of the spaced column.
+  @override
+  Widget build(BuildContext context) => Collection(
+    gap: 0,
+    children: [
+      Collection(gap: gap, children: children.sublist(0, children.length - 1)),
+      panel,
+    ],
+  );
 }
 
 class ArcaneCombobox<T> extends StatefulWidget {
@@ -665,16 +684,13 @@ class ArcaneCombobox<T> extends StatefulWidget {
 
 /// Hosts with anchored popovers can pair the trigger and its results. The
 /// default collection keeps the same dialog and callbacks on other hosts.
-class ComboboxControl extends Collection {
+class ComboboxControl extends PickerControl {
   final Widget? footer;
   const ComboboxControl._({
     required super.children,
     required super.gap,
     this.footer,
   });
-
-  ChoiceTrigger get trigger => children.whereType<ChoiceTrigger>().first;
-  ArcaneDialog get panel => children.last as ArcaneDialog;
 }
 
 class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
@@ -724,62 +740,79 @@ class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    bool current() => mounted && identical(widget, w) && !w.disabled;
+    final ArcaneFieldScope? form = ArcaneFieldScope.forControl(context, w);
+    final bool disabled = w.disabled || form?.disabled == true;
+    bool current() => mounted && identical(widget, w) && !disabled;
     final opening = session;
     bool active() => current() && open && opening == session;
     final selected = w.options
         .where((item) => item.value == w.value)
         .firstOrNull;
     final value = w.value;
-    final title = w.label ?? 'Select an option';
-    final label =
-        (value == null ? null : w.displayValue?.call(value)) ??
-        selected?.label ??
-        w.placeholder ??
-        'Select...';
+    final String? name = w.label ?? form?.label?.text;
+    final chosen =
+        (value == null ? null : w.displayValue?.call(value)) ?? selected?.label;
+    final label = chosen ?? w.placeholder ?? 'Select...';
     final results = open && !waiting
         ? w.filtered(query)
         : <ComboboxOption<T>>[];
     final size = ButtonSize.values.byName(w.size.name);
-    final face = PickerFace.resolve(context.theme, size, w.label);
-    return ComboboxControl._(
+    final VoidCallback? clear =
+        w.clearable && value != null && w.onChanged != null
+        ? () {
+            if (current() && !open) w.onChanged!(null);
+          }
+        : null;
+    final bool held = PickerFace.holdsClear(context.theme);
+    final face = PickerFace.resolve(
+      context.theme,
+      size,
+      w.label,
+      clear: held ? clear : null,
+    );
+    final ChoiceTrigger trigger = ChoiceTrigger(
+      face: face,
+      dialogId: w.id,
+      triggerId: w.triggerId,
+      expanded: open,
+      label: label,
+      semanticLabel: name == null ? label : '$name, $label',
+      size: size,
+      disabled: disabled,
+      invalid: w.error != null || form?.invalid == true,
+      note: w.error,
+      empty: chosen == null,
+      onPressed: () {
+        if (!current() || open) return;
+        setState(() {
+          session++;
+          open = true;
+        });
+      },
+    );
+    final ComboboxControl control = ComboboxControl._(
       footer: w.footer,
-      gap: face == null ? 6 : 0,
+      gap: PickerFace.spacing(
+        face,
+        note: w.error != null || face?.field.classic == true,
+      ),
       children: [
-        if (face == null && w.label != null) Text(title),
-        ChoiceTrigger(
-          face: face,
-          dialogId: w.id,
-          triggerId: w.triggerId,
-          expanded: open,
-          label: label,
-          semanticLabel: w.label == null ? label : '$title, $label',
-          size: size,
-          disabled: w.disabled,
-          onPressed: () {
-            if (!current() || open) return;
-            setState(() {
-              session++;
-              open = true;
-            });
-          },
-        ),
-        if (w.clearable && value != null && w.onChanged != null)
-          Button.ghost(
+        if (face == null && w.label != null) Text(w.label!),
+        trigger,
+        if (clear != null && !held)
+          ClearButton(
             label: w.label == null ? 'Clear selection' : 'Clear',
             semanticLabel: w.label == null
                 ? 'Clear selection'
                 : 'Clear ${w.label}',
-            disabled: w.disabled,
-            onPressed: () {
-              if (current() && !open) w.onChanged!(null);
-            },
+            disabled: disabled,
+            onPressed: clear,
           ),
-        if (w.error != null) Text(w.error!),
+        if (w.error != null) ArcaneFieldError(w.error),
         ArcaneDialog(
           id: w.id,
-          title: title,
-          isOpen: open,
+          title: name ?? 'Select an option',
+          isOpen: open && !disabled,
           onClose: () {
             if (active()) close();
           },
@@ -831,6 +864,7 @@ class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
         ),
       ],
     );
+    return ArcaneFieldScope.bind(context, w, control, primitive: trigger);
   }
 }
 
@@ -945,11 +979,14 @@ class _SelectDialogState<T> extends State<ArcaneSelectDialog<T>> {
   @override
   Widget build(BuildContext context) {
     final w = widget;
-    bool current() => mounted && identical(widget, w) && !w.disabled;
-    final title = w.label ?? 'Select an option';
+    final ArcaneFieldScope? form = ArcaneFieldScope.forControl(context, w);
+    final bool disabled = w.disabled || form?.disabled == true;
+    bool current() => mounted && identical(widget, w) && !disabled;
+    final String? fieldLabel = form?.label?.text;
+    final title = w.label ?? fieldLabel ?? 'Select an option';
     final name = w.required ? '$title (required)' : title;
     final results = w.visibleOptions;
-    final shown = w.isOpen && !w.disabled;
+    final shown = w.isOpen && !disabled;
     final text = w.displayText;
     void toggle() {
       if (current()) w.onToggle?.call();
@@ -989,39 +1026,54 @@ class _SelectDialogState<T> extends State<ArcaneSelectDialog<T>> {
       );
     }
 
-    final caption = w.label != null || w.required ? name : null;
+    final caption = w.label != null || w.required && fieldLabel == null
+        ? name
+        : null;
+    final VoidCallback? clear =
+        w.clearable && w.hasSelection && w.onClear != null
+        ? () {
+            if (current()) w.onClear!();
+          }
+        : null;
+    final bool held = PickerFace.holdsClear(context.theme);
     final face = PickerFace.resolve(
       context.theme,
       w.size.buttonSize,
       w.prefix == null ? caption : null,
+      clear: held ? clear : null,
     );
-    return Collection(
-      gap: face?.caption == null ? 6 : 0,
+    final ChoiceTrigger trigger = ChoiceTrigger(
+      face: face,
+      dialogId: w.id,
+      expanded: shown,
+      label: text,
+      semanticLabel: '$name, $text',
+      size: w.size.buttonSize,
+      disabled: disabled || w.onToggle == null,
+      invalid: w.error != null || form?.invalid == true,
+      note: w.error ?? w.helperText,
+      empty: !w.hasSelection,
+      onPressed: toggle,
+    );
+    final PickerControl control = PickerControl(
+      gap: PickerFace.spacing(
+        face?.caption == null && !held ? null : face,
+        note: w.error != null,
+      ),
       children: [
         if (face?.caption == null && caption != null) Text(caption),
         ?w.prefix,
-        ChoiceTrigger(
-          face: face,
-          dialogId: w.id,
-          expanded: shown,
-          label: text,
-          semanticLabel: '$name, $text',
-          size: w.size.buttonSize,
-          disabled: w.disabled || w.onToggle == null,
-          onPressed: toggle,
-        ),
-        if (w.clearable && w.hasSelection && w.onClear != null)
-          Button.ghost(
+        trigger,
+        if (clear != null && !held)
+          ClearButton(
             label: 'Clear selection',
-            disabled: w.disabled,
-            onPressed: () {
-              if (current()) w.onClear!();
-            },
+            disabled: disabled,
+            onPressed: clear,
           ),
         if (w.error != null)
-          Text(w.error!)
+          ArcaneFieldError(w.error)
         else if (w.helperText != null)
-          Text(w.helperText!, muted: true),
+          ArcaneFieldDescription(w.helperText!),
         ArcaneDialog(
           id: w.id,
           title: name,
@@ -1065,5 +1117,6 @@ class _SelectDialogState<T> extends State<ArcaneSelectDialog<T>> {
         ),
       ],
     );
+    return ArcaneFieldScope.bind(context, w, control, primitive: trigger);
   }
 }

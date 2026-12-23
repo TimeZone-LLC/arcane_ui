@@ -1,8 +1,17 @@
+import 'dart:math' as math;
+
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/src/ascii_widgets.dart';
+import 'package:arcane_ui/src/bevel.dart';
+import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/gestures.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/screens.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/studio_face.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 /// Edit trigger mode for mutable text.
 enum MutableTextTrigger { click, doubleClick, hover, always }
@@ -99,6 +108,8 @@ class _MutableTextState extends State<MutableText> {
     _ => TextInputType.text,
   };
 
+  String get _hint => widget.placeholder ?? 'Edit text';
+
   Widget get _displayText => switch (widget.variant) {
     MutableTextStyle.subtle => Text.bodySmall(widget.value),
     MutableTextStyle.underline => Text(
@@ -108,8 +119,9 @@ class _MutableTextState extends State<MutableText> {
     MutableTextStyle.dashed => Text(
       widget.value,
       decoration: TextDecoration.underline,
+      style: const TextStyle(decorationStyle: TextDecorationStyle.dashed),
     ),
-    MutableTextStyle.input => Text.body(widget.value),
+    MutableTextStyle.input => _FieldText(widget.value, hint: _hint),
     _ => Text(widget.value),
   };
 
@@ -117,8 +129,9 @@ class _MutableTextState extends State<MutableText> {
   Widget build(BuildContext context) {
     if (widget.onChanged == null) return _displayText;
     if (!_editing) {
-      final display = widget.value.isEmpty
-          ? Text(widget.placeholder ?? 'Edit text', muted: true)
+      final display =
+          widget.value.isEmpty && widget.variant != MutableTextStyle.input
+          ? Text(_hint, muted: true)
           : _displayText;
       final trigger = OnGesture(
         type: widget.trigger == MutableTextTrigger.doubleClick
@@ -155,6 +168,7 @@ class _MutableTextState extends State<MutableText> {
         lines > 1 || widget.inputType == MutableTextInputType.multiline;
     return Row(
       spacing: 4,
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
           child: multiline
@@ -189,6 +203,107 @@ class _MutableTextState extends State<MutableText> {
           tooltip: 'Cancel editing',
           onPressed: _finishEditing,
         ),
+      ],
+    );
+  }
+}
+
+/// A value in the frame of a text field, before it is edited.
+class _FieldText extends StatelessWidget {
+  const _FieldText(this.value, {required this.hint});
+  final String value, hint;
+
+  @override
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final FieldFace? face = theme.fieldFace(ButtonSize.md);
+    Text shown([TextStyle? style]) =>
+        Text(value.isEmpty ? hint : value, muted: value.isEmpty, style: style);
+    if (face != null && face.shadcn) {
+      return LayoutBuilder(
+        builder: (_, BoxConstraints bounds) => Card(
+          padding: EdgeInsets.symmetric(
+            horizontal: face.paddingX,
+            vertical: bounds.touch ? 11 : 7,
+          ),
+          borderRadius: face.radius,
+          borderColor: Color(face.border),
+          fillWidth: true,
+          child: shown(TextStyle(fontSize: face.fontSize, height: 20 / 14)),
+        ),
+      );
+    }
+    final EdgeInsets padding = face != null && face.studio
+        ? EdgeInsets.symmetric(
+            vertical: (face.height - 2 - Skin(theme).denseLine) / 2,
+            horizontal: face.paddingX,
+          )
+        : const EdgeInsets.symmetric(vertical: 6, horizontal: 8);
+    if (face != null && face.ascii) {
+      return AsciiFrame(
+        style: AsciiFrameStyle.field,
+        horizontalPadding: face.paddingX,
+        verticalPadding: face.paddingY,
+        cornerColor: Color(theme.colors.muted),
+        child: shown(),
+      );
+    }
+    if (face != null && face.classic) {
+      return beveled(
+        face.palette,
+        Bevel.well,
+        padding: padding,
+        child: shown(),
+      );
+    }
+    final Widget text = Padding(padding: padding, child: shown());
+    if (face == null || !face.ruled) {
+      // The foot of a book field and the slab under a brutal one.
+      final double drop = face == null
+          ? 0
+          : math.max(face.shadowOffset, face.baseRule - face.borderWidth);
+      return Container(
+        decoration: face != null && face.comic
+            ? ComicDecoration(
+                fill: face.fill,
+                line: face.border,
+                weight: face.borderWidth,
+              )
+            : BoxDecoration(
+                color: face != null && (drop > 0 || face.studio)
+                    ? Color(face.fill)
+                    : null,
+                border: Border.all(
+                  color: Color(face?.border ?? theme.colors.muted),
+                  width: face?.borderWidth ?? 1,
+                ),
+                borderRadius: Radius.sm,
+                boxShadow: <BoxShadow>[
+                  if (drop > 0)
+                    BoxShadow(
+                      color: Color(face!.border),
+                      offsetX: face.shadowOffset,
+                      offsetY: drop,
+                    ),
+                ],
+              ),
+        child: text,
+      );
+    }
+    final Widget tick = Container(
+      width: 1,
+      height: face.tick - 1,
+      color: Color(face.border),
+    );
+    return Collection(
+      gap: 0,
+      children: <Widget>[
+        text,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: <Widget>[tick, tick],
+        ),
+        Container(height: 1, color: Color(face.border)),
       ],
     );
   }

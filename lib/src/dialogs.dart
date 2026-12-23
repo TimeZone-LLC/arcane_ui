@@ -1,3 +1,4 @@
+import 'package:arcane_ui/calendar_face.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/overlay.dart';
 import 'package:arcane_ui/src/runtime.dart';
@@ -30,6 +31,9 @@ abstract class _EditDialog<T> extends StatefulWidget {
   T initial();
   Widget editor(T value, ValueChanged<T> change, VoidCallback submit);
   bool valid(T value) => true;
+
+  /// Empties the draft of a dialog that can return without a value.
+  VoidCallback? clear(T value, ValueChanged<T> change) => null;
   bool get destructive => false;
   @override
   State<_EditDialog<T>> createState() => _EditDialogState<T>();
@@ -79,6 +83,15 @@ class _EditDialogState<T> extends State<_EditDialog<T>> {
       if (active()) setState(() => value = next);
     }
 
+    final VoidCallback? empty = open ? widget.clear(value, change) : null;
+    final Widget? clear = empty == null
+        ? null
+        : Button.ghost(label: 'Clear', onPressed: empty);
+    // Shadcn and Studio keep every action of a dialog in its footer.
+    final bool footed = switch (context.theme.controls.buttonStyle) {
+      ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+      _ => false,
+    };
     return ArcaneDialog(
       isOpen: open,
       title: widget.title,
@@ -90,10 +103,12 @@ class _EditDialogState<T> extends State<_EditDialog<T>> {
               children: [
                 if (widget.description != null) Text.body(widget.description!),
                 widget.editor(value, change, submit),
+                if (!footed) ?clear,
               ],
             )
           : null,
       actions: [
+        if (footed) ?clear,
         Button.outline(label: widget.cancelText, onPressed: cancel),
         Button(
           label: widget.confirmText,
@@ -111,8 +126,7 @@ class _EditDialogState<T> extends State<_EditDialog<T>> {
 }
 
 class DialogText extends _EditDialog<String> {
-  final Widget descriptionWidget;
-  final Widget? placeholder;
+  final Widget? descriptionWidget, placeholder;
   final bool obscureText;
   final String? initialValue;
   final int maxLines;
@@ -122,7 +136,7 @@ class DialogText extends _EditDialog<String> {
     required super.title,
     required ValueChanged<String> super.onConfirm,
     super.description,
-    this.descriptionWidget = const SizedBox.shrink(),
+    this.descriptionWidget,
     super.confirmText,
     super.cancelText,
     this.placeholder,
@@ -159,7 +173,7 @@ class DialogText extends _EditDialog<String> {
     return Collection(
       gap: 8,
       children: [
-        descriptionWidget,
+        ?descriptionWidget,
         if (placeholder != null && hint == null && value.isEmpty) placeholder!,
         if (maxLines > 1 && !secret)
           TextArea(
@@ -248,16 +262,15 @@ class DialogDate extends _EditDialog<DateTime?> {
   @override
   DateTime? initial() => value;
   @override
+  VoidCallback? clear(DateTime? draft, ValueChanged<DateTime?> change) =>
+      draft == null ? null : () => change(null);
+  @override
   Widget editor(
     DateTime? draft,
     ValueChanged<DateTime?> change,
     VoidCallback submit,
-  ) => Collection(
-    children: [
-      ArcaneCalendar(selected: draft, onSelect: change),
-      if (draft != null)
-        Button.ghost(label: 'Clear', onPressed: () => change(null)),
-    ],
+  ) => CalendarPopup(
+    child: ArcaneCalendar(selected: draft, onSelect: change),
   );
 }
 
@@ -280,11 +293,13 @@ class DialogDateRange extends _EditDialog<DateRange?> {
     DateRange? draft,
     ValueChanged<DateRange?> change,
     VoidCallback submit,
-  ) => ArcaneCalendar(
-    mode: CalendarMode.range,
-    selectedRange: draft,
-    onRangeSelect: change,
-    onRangeStart: (_) => change(null),
+  ) => CalendarPopup(
+    child: ArcaneCalendar(
+      mode: CalendarMode.range,
+      selectedRange: draft,
+      onRangeSelect: change,
+      onRangeStart: (_) => change(null),
+    ),
   );
 }
 
@@ -307,17 +322,21 @@ class DialogDateMulti extends _EditDialog<List<DateTime>> {
     VoidCallback submit,
   ) => Collection(
     children: [
-      ArcaneCalendar(
-        month: values.firstOrNull,
-        selected: draft.lastOrNull,
-        onSelect: (day) {
-          if (!draft.any(
-            (d) =>
-                d.year == day.year && d.month == day.month && d.day == day.day,
-          )) {
-            change(List.unmodifiable([...draft, day]));
-          }
-        },
+      CalendarPopup(
+        child: ArcaneCalendar(
+          month: values.firstOrNull,
+          selectedDates: draft,
+          onSelect: (day) {
+            if (!draft.any(
+              (d) =>
+                  d.year == day.year &&
+                  d.month == day.month &&
+                  d.day == day.day,
+            )) {
+              change(List.unmodifiable([...draft, day]));
+            }
+          },
+        ),
       ),
       for (final (index, day) in draft.indexed)
         Button.outline(
@@ -342,21 +361,17 @@ class DialogTime extends _EditDialog<TimeOfDay?> {
   @override
   TimeOfDay? initial() => value;
   @override
+  VoidCallback? clear(TimeOfDay? draft, ValueChanged<TimeOfDay?> change) =>
+      draft == null ? null : () => change(null);
+  @override
   Widget editor(
     TimeOfDay? draft,
     ValueChanged<TimeOfDay?> change,
     VoidCallback submit,
-  ) => Collection(
-    children: [
-      if (draft == null)
-        Button.outline(
+  ) => draft == null
+      ? Button.outline(
           label: 'Select time',
           onPressed: () => change(TimeOfDay.now().copyWith(second: 0)),
         )
-      else ...[
-        timeFields(draft, change, showSeconds: (value?.second ?? 0) != 0),
-        Button.ghost(label: 'Clear', onPressed: () => change(null)),
-      ],
-    ],
-  );
+      : timeFields(draft, change, showSeconds: (value?.second ?? 0) != 0);
 }

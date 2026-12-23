@@ -38,34 +38,45 @@ abstract final class ArcaneIcon {
       ArcaneGlyph(0xe26e, 'alignEndHorizontal', size: size);
   static ArcaneGlyph alignEndVertical({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe26f, 'alignEndVertical', size: size);
-  static ArcaneGlyph alignHorizontalDistributeCenter({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe03c, 'alignHorizontalDistributeCenter', size: size);
-  static ArcaneGlyph alignHorizontalDistributeEnd({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe03d, 'alignHorizontalDistributeEnd', size: size);
-  static ArcaneGlyph alignHorizontalDistributeStart({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe03e, 'alignHorizontalDistributeStart', size: size);
-  static ArcaneGlyph alignHorizontalJustifyCenter({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe272, 'alignHorizontalJustifyCenter', size: size);
+  static ArcaneGlyph alignHorizontalDistributeCenter({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe03c, 'alignHorizontalDistributeCenter', size: size);
+  static ArcaneGlyph alignHorizontalDistributeEnd({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe03d, 'alignHorizontalDistributeEnd', size: size);
+  static ArcaneGlyph alignHorizontalDistributeStart({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe03e, 'alignHorizontalDistributeStart', size: size);
+  static ArcaneGlyph alignHorizontalJustifyCenter({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe272, 'alignHorizontalJustifyCenter', size: size);
   static ArcaneGlyph alignHorizontalJustifyEnd({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe273, 'alignHorizontalJustifyEnd', size: size);
-  static ArcaneGlyph alignHorizontalJustifyStart({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe274, 'alignHorizontalJustifyStart', size: size);
-  static ArcaneGlyph alignHorizontalSpaceAround({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe275, 'alignHorizontalSpaceAround', size: size);
-  static ArcaneGlyph alignHorizontalSpaceBetween({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe276, 'alignHorizontalSpaceBetween', size: size);
+  static ArcaneGlyph alignHorizontalJustifyStart({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe274, 'alignHorizontalJustifyStart', size: size);
+  static ArcaneGlyph alignHorizontalSpaceAround({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe275, 'alignHorizontalSpaceAround', size: size);
+  static ArcaneGlyph alignHorizontalSpaceBetween({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe276, 'alignHorizontalSpaceBetween', size: size);
   static ArcaneGlyph alignStartHorizontal({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe270, 'alignStartHorizontal', size: size);
   static ArcaneGlyph alignStartVertical({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe271, 'alignStartVertical', size: size);
-  static ArcaneGlyph alignVerticalDistributeCenter({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe27e, 'alignVerticalDistributeCenter', size: size);
-  static ArcaneGlyph alignVerticalDistributeEnd({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe27f, 'alignVerticalDistributeEnd', size: size);
-  static ArcaneGlyph alignVerticalDistributeStart({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe280, 'alignVerticalDistributeStart', size: size);
-  static ArcaneGlyph alignVerticalJustifyCenter({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe277, 'alignVerticalJustifyCenter', size: size);
+  static ArcaneGlyph alignVerticalDistributeCenter({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe27e, 'alignVerticalDistributeCenter', size: size);
+  static ArcaneGlyph alignVerticalDistributeEnd({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe27f, 'alignVerticalDistributeEnd', size: size);
+  static ArcaneGlyph alignVerticalDistributeStart({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe280, 'alignVerticalDistributeStart', size: size);
+  static ArcaneGlyph alignVerticalJustifyCenter({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe277, 'alignVerticalJustifyCenter', size: size);
   static ArcaneGlyph alignVerticalJustifyEnd({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe278, 'alignVerticalJustifyEnd', size: size);
   static ArcaneGlyph alignVerticalJustifyStart({IconSize size = IconSize.md}) =>
@@ -624,10 +635,12 @@ abstract final class ArcaneIcon {
       ArcaneGlyph(0xe60b, 'chartNetwork', size: size);
   static ArcaneGlyph chartNoAxesColumn({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe068, 'chartNoAxesColumn', size: size);
-  static ArcaneGlyph chartNoAxesColumnDecreasing({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe069, 'chartNoAxesColumnDecreasing', size: size);
-  static ArcaneGlyph chartNoAxesColumnIncreasing({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe06a, 'chartNoAxesColumnIncreasing', size: size);
+  static ArcaneGlyph chartNoAxesColumnDecreasing({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe069, 'chartNoAxesColumnDecreasing', size: size);
+  static ArcaneGlyph chartNoAxesColumnIncreasing({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe06a, 'chartNoAxesColumnIncreasing', size: size);
   static ArcaneGlyph chartNoAxesCombined({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe60c, 'chartNoAxesCombined', size: size);
   static ArcaneGlyph chartNoAxesGantt({IconSize size = IconSize.md}) =>
@@ -2750,8 +2763,9 @@ abstract final class ArcaneIcon {
       ArcaneGlyph(0xe4b8, 'squareArrowUpRight', size: size);
   static ArcaneGlyph squareAsterisk({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe168, 'squareAsterisk', size: size);
-  static ArcaneGlyph squareBottomDashedScissors({IconSize size = IconSize.md}) =>
-      ArcaneGlyph(0xe4eb, 'squareBottomDashedScissors', size: size);
+  static ArcaneGlyph squareBottomDashedScissors({
+    IconSize size = IconSize.md,
+  }) => ArcaneGlyph(0xe4eb, 'squareBottomDashedScissors', size: size);
   static ArcaneGlyph squareChartGantt({IconSize size = IconSize.md}) =>
       ArcaneGlyph(0xe169, 'squareChartGantt', size: size);
   static ArcaneGlyph squareCheck({IconSize size = IconSize.md}) =>

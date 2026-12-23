@@ -1,6 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 void main() {
   final column = DataColumn<int>(
     header: 'Score',
@@ -8,17 +10,14 @@ void main() {
     builder: (i) => Text('$i'),
     compare: (a, b) => (a % 10).compareTo(b % 10),
   );
+  final BuildContext context = BuildContext(
+    (_) => null,
+    services: PlatformServices(),
+    confirm: (_, _) async => false,
+    notify: (_) {},
+  );
   StateBinding mount(DataTable<int> table) {
-    final binding = StateBinding(
-      table,
-      BuildContext(
-        (_) => null,
-        services: PlatformServices(),
-        confirm: (_, _) async => false,
-        notify: (_) {},
-      ),
-      (change) => change(),
-    );
+    final binding = StateBinding(table, context, (change) => change());
     addTearDown(binding.dispose);
     return binding;
   }
@@ -114,6 +113,12 @@ void main() {
         emptyMessage: 'No scores',
       ),
     );
-    expect((binding.build() as Text).data, 'No scores');
+    expect(
+      nested(
+        binding.build(),
+        context,
+      ).whereType<Text>().map((Text text) => text.data),
+      ['No scores'],
+    );
   });
 }

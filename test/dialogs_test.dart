@@ -1,17 +1,18 @@
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/calendar_face.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
+final BuildContext context = BuildContext(
+  (_) => null,
+  services: PlatformServices(),
+  confirm: (_, _) async => false,
+  notify: (_) {},
+);
+
 StateBinding mount(StatefulWidget widget) {
-  final binding = StateBinding(
-    widget,
-    BuildContext(
-      (_) => null,
-      services: PlatformServices(),
-      confirm: (_, _) async => false,
-      notify: (_) {},
-    ),
-    (update) => update(),
-  );
+  final binding = StateBinding(widget, context, (update) => update());
   addTearDown(binding.dispose);
   return binding;
 }
@@ -19,7 +20,10 @@ StateBinding mount(StatefulWidget widget) {
 extension on StateBinding {
   ArcaneDialog get panel => build() as ArcaneDialog;
   Widget get editor => (panel.child as Collection).children.last;
-  Button get accept => panel.actions![1] as Button;
+  Button get accept => panel.actions!.last as Button;
+  Button get clear => panel.actions!.cast<Button>().singleWhere(
+    (Button action) => action.label == 'Clear',
+  );
   TextInput get field => (editor as Collection).children.last as TextInput;
 }
 
@@ -210,9 +214,9 @@ void main() {
       ),
     );
     void add(DateTime day) =>
-        ((a.editor as Collection).children.first as ArcaneCalendar).onSelect!(
-          day,
-        );
+        (((a.editor as Collection).children.first as CalendarPopup).child
+                as ArcaneCalendar)
+            .onSelect!(day);
     add(DateTime(2026, 12, 7, 9));
     add(end);
     expect(values, [start]);
@@ -225,7 +229,7 @@ void main() {
     final b = mount(
       DialogDate(title: 'Date', value: start, onConfirm: saved.add),
     );
-    ((b.editor as Collection).children.last as Button).onPressed!();
+    b.clear.onPressed!();
     b.accept.onPressed!();
     expect(saved, [null]);
   });
@@ -241,21 +245,16 @@ void main() {
         onConfirm: saved.add,
       ),
     );
-    final calendar = mount(a.editor as ArcaneCalendar);
+    ArcaneCalendar month() =>
+        (a.editor as CalendarPopup).child as ArcaneCalendar;
+    final calendar = mount(month());
     void choose(String day) {
-      final scroll =
-          (calendar.build() as Collection).children.last
-              as SingleChildScrollView;
-      final grid = (scroll.child as SizedBox).child as Collection;
-      grid.children
-          .cast<Row>()
-          .expand((row) => row.children)
-          .whereType<SizedBox>()
-          .map((cell) => cell.child)
+      nested(calendar.build(), context)
           .whereType<Button>()
-          .singleWhere((button) => button.label == day)
+          .where((button) => button.pressed != null)
+          .firstWhere((button) => button.label == day)
           .onPressed!();
-      calendar.update(a.editor as ArcaneCalendar);
+      calendar.update(month());
     }
 
     choose('14');
@@ -277,9 +276,7 @@ void main() {
         ),
       );
       ArcaneSelect choice(int index) =>
-          (((a.editor as Collection).children.first as Collection)
-                  .children[index]
-              as ArcaneSelect);
+          (a.editor as Collection).children[index] as ArcaneSelect;
       choice(3).select('PM');
       choice(1).select('15');
       choice(2).select('0');
@@ -301,5 +298,12 @@ void main() {
     );
     expect(password.field.type, TextInputType.password);
     expect(password.field, isNot(isA<TextArea>()));
+  });
+
+  test('a text prompt starts with its field when nothing describes it', () {
+    final StateBinding plain = mount(
+      DialogText(title: 'Name', onConfirm: (_) {}),
+    );
+    expect((plain.editor as Collection).children.single, isA<TextInput>());
   });
 }

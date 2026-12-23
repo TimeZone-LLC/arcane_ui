@@ -3,10 +3,45 @@ import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/structure.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui/src/navigation.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
+
+/// The rule between two groups of rows.
+Widget _divider(BuildContext context) =>
+    context.theme.controls.buttonStyle == ButtonStyleId.knowledgeBase
+    ? const ArcaneSeparator.subtle(margin: 8)
+    : const ArcaneSeparator();
+
+/// A control of the navigation itself, which some skins draw as a row among
+/// its links. [open] is the state a tree marks in front of the label.
+Button _fold(
+  SidebarFace? face, {
+  required String name,
+  required bool compact,
+  required ArcaneGlyph? icon,
+  required VoidCallback? onPressed,
+  ButtonIconPosition iconPosition = ButtonIconPosition.leading,
+  bool inside = true,
+  bool? open,
+}) {
+  final bool row = face != null && face.folds(inside: inside);
+  final Button control = Button(
+    variant: row ? ButtonVariant.ghost : ButtonVariant.outline,
+    icon: icon,
+    label: compact ? null : name,
+    semanticLabel: name,
+    onPressed: onPressed,
+    fullWidth: true,
+    size: ButtonSize.sm,
+    iconPosition: iconPosition,
+  );
+  return row
+      ? SidebarButton(face, control, selected: false, open: open)
+      : control;
+}
 
 /// A named navigation landmark. Width is capped by the surrounding layout.
 class NavigationRegion extends Widget {
@@ -28,6 +63,9 @@ class NavigationAction extends Widget implements ButtonSource {
   @override
   final Button button;
   final Uri? location;
+
+  /// Pass an empty text while the label is enough. A change from or to null
+  /// builds a new control, which loses its focus.
   final String? tooltip;
   final bool tabStop, selected, external;
   final bool? expanded;
@@ -102,11 +140,27 @@ class _SidebarScope extends InheritedWidget {
   final ValueChanged<Uri>? navigate;
   final SidebarFace? face;
   final Widget? last;
+
+  /// Whether the rows stand in a sidebar, and not alone on the page.
+  final bool inside;
+
+  /// Rows of a submenu start past the name of their parent.
+  final bool nested;
+
+  /// Whether the rows belong to a panel that opens over the page.
+  final bool floating;
+
+  /// The levels above the rows of a terminal tree.
+  final List<bool> rails;
   const _SidebarScope(
     this.collapsed,
     this.navigate, {
     this.face,
     this.last,
+    this.inside = false,
+    this.nested = false,
+    this.floating = false,
+    this.rails = const [],
     required super.child,
   });
   static _SidebarScope? of(BuildContext context) =>
@@ -115,10 +169,17 @@ class _SidebarScope extends InheritedWidget {
   bool updateShouldNotify(_SidebarScope oldWidget) =>
       collapsed != oldWidget.collapsed ||
       navigate != oldWidget.navigate ||
-      face?.style != oldWidget.face?.style ||
-      face?.colors != oldWidget.face?.colors ||
-      last != oldWidget.last;
+      face?.theme != oldWidget.face?.theme ||
+      last != oldWidget.last ||
+      inside != oldWidget.inside ||
+      nested != oldWidget.nested ||
+      floating != oldWidget.floating ||
+      !identical(rails, oldWidget.rails);
 }
+
+/// Whether [context] is inside a sidebar that shows icons only.
+bool sidebarCollapsed(BuildContext context) =>
+    _SidebarScope.of(context)?.collapsed ?? false;
 
 class _SidebarState extends State<ArcaneSidebar> {
   late bool collapsed = widget.collapsed;
@@ -147,25 +208,28 @@ class _SidebarState extends State<ArcaneSidebar> {
     final w = widget;
     final action = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
     final face = SidebarFace.resolve(context.theme);
+    final bool tree = !collapsed && face?.ascii == true;
     final items = <Widget>[
       if (w.showCollapseToggle)
         NavigationAction(
           expanded: !collapsed,
-          tooltip: action,
-          button: Button.outline(
-            icon: collapsed != w.rightSide
+          tooltip: collapsed ? action : '',
+          button: _fold(
+            face,
+            name: action,
+            compact: collapsed,
+            icon: tree
+                ? null
+                : collapsed != w.rightSide
                 ? ArcaneIcon.chevronRight()
                 : ArcaneIcon.chevronLeft(),
-            label: collapsed ? null : action,
-            semanticLabel: action,
+            open: tree ? true : null,
             onPressed:
                 w._controlled &&
                     w.onToggleCollapse == null &&
                     w.onCollapseChanged == null
                 ? null
                 : () => toggle(w),
-            fullWidth: true,
-            size: ButtonSize.sm,
           ),
         ),
       ...w.children,
@@ -179,6 +243,7 @@ class _SidebarState extends State<ArcaneSidebar> {
         w.onNavigate,
         face: face,
         last: w.children.lastOrNull,
+        inside: true,
         child:
             face?.panel(w, items, collapsed) ??
             Collection(gap: 8, children: [?w.header, ...items, ?w.footer]),
@@ -201,10 +266,16 @@ class ArcaneSidebarGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = _SidebarScope.of(context);
     final compact = collapsed || (scope?.collapsed ?? false);
+    final SidebarFace? face = SidebarFace.resolve(context.theme);
     final group = Collection(
-      gap: 4,
+      gap: scope?.face?.rowGap ?? 4,
       children: [
-        if (label != null && !compact) Text(label!, muted: true),
+        if (label case final String text when !compact)
+          face == null
+              ? SidebarFace.plainTitle(text, muted: true)
+              : scope?.inside ?? false
+              ? face.heading(text, muted: true)
+              : face.title(text, muted: true),
         ...children,
       ],
     );
@@ -213,6 +284,7 @@ class ArcaneSidebarGroup extends StatelessWidget {
       scope?.navigate,
       face: scope?.face,
       last: children.lastOrNull,
+      inside: scope?.inside ?? false,
       child: group,
     );
   }
@@ -222,13 +294,24 @@ class ArcaneSidebarItem extends StatelessWidget {
   final String label;
   final ArcaneGlyph? icon;
   final VoidCallback? onTap;
+
+  /// Follows a relative [href]. The surrounding sidebar supplies its own.
+  final ValueChanged<Uri>? onNavigate;
   final String? href, badge, tooltip;
+
+  /// Secondary text at the end of the row, such as an author or a path.
+  final String? detail;
   final bool selected, disabled, collapsed, tabStop, isExternal;
+
+  /// A row of a dropdown, which marks the active row the way menus do.
+  final bool menu;
   const ArcaneSidebarItem({
     required this.label,
     this.icon,
     this.onTap,
+    this.onNavigate,
     this.href,
+    this.detail,
     this.selected = false,
     this.disabled = false,
     this.badge,
@@ -236,6 +319,7 @@ class ArcaneSidebarItem extends StatelessWidget {
     this.tooltip,
     this.tabStop = true,
     this.isExternal = false,
+    this.menu = false,
     super.key,
   });
 
@@ -246,16 +330,55 @@ class ArcaneSidebarItem extends StatelessWidget {
   NavigationAction build(BuildContext context) {
     final scope = _SidebarScope.of(context);
     final compact = collapsed || (scope?.collapsed ?? false);
-    final name = badge == null ? label : '$label ($badge)';
+    final text = badge == null ? label : '$label ($badge)';
+    final name = detail == null ? text : '$text, $detail';
     final uri = destination;
-    final navigate = scope?.navigate;
+    final navigate = onNavigate ?? scope?.navigate;
     final action = onTap ?? linkAction(context, uri, label, navigate: navigate);
-    final face = scope?.face;
+    final face = scope?.face ?? SidebarFace.resolve(context.theme);
+    // Navigation skins set the detail themselves.
+    final String? end = compact || face != null ? null : detail;
+    final ButtonVariant variant = selected
+        ? ButtonVariant.primary
+        : ButtonVariant.ghost;
+    final TextStyle ink = TextStyle(
+      color: Color(context.theme.colors.foreground(variant)),
+    );
     final button = Button(
-      variant: selected ? ButtonVariant.primary : ButtonVariant.ghost,
-      label: compact ? null : name,
+      variant: variant,
+      label: compact || end != null ? null : text,
       semanticLabel: name,
-      icon: icon ?? (compact ? ArcaneIcon.fileText() : null),
+      icon: end != null
+          ? null
+          : icon ?? (compact ? ArcaneIcon.fileText() : null),
+      child: end == null
+          ? null
+          : SizedBox(
+              width: double.infinity,
+              child: Row(
+                spacing: 8,
+                children: [
+                  ?icon,
+                  // A long detail moves below the label.
+                  Expanded(
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Text(text, selectable: false, style: ink),
+                        Text(
+                          end,
+                          muted: true,
+                          selectable: false,
+                          style: selected ? ink : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
       disabled: disabled,
       fullWidth: true,
       size: ButtonSize.sm,
@@ -267,14 +390,28 @@ class ArcaneSidebarItem extends StatelessWidget {
       external: isExternal,
       tabStop: tabStop,
       selected: selected,
-      tooltip: tooltip ?? (compact ? name : null),
+      // A row of a dropdown never folds.
+      tooltip:
+          tooltip ?? (compact ? name : (scope?.floating ?? false ? null : '')),
       button: face == null
           ? button
           : SidebarButton(
               face,
               button,
+              detail: compact ? null : detail,
               selected: selected,
-              last: identical(scope?.last, this),
+              nested: scope?.nested ?? false,
+              divided:
+                  scope == null ||
+                  !scope.floating &&
+                      (scope.nested || !identical(scope.last, this)),
+              menu: menu,
+              rails: scope?.rails ?? const [],
+              branch: switch (scope?.last) {
+                null => null,
+                final Widget end when identical(end, this) => SidebarBranch.end,
+                _ => SidebarBranch.fork,
+              },
             ),
     );
   }
@@ -303,7 +440,7 @@ class ArcaneSidebarCollapsed extends StatelessWidget {
 class ArcaneSidebarSeparator extends StatelessWidget {
   const ArcaneSidebarSeparator({super.key});
   @override
-  Widget build(BuildContext context) => const ArcaneSeparator();
+  Widget build(BuildContext context) => _divider(context);
 }
 
 class ArcaneSidebarSubMenu extends StatefulWidget {
@@ -333,20 +470,37 @@ class _SubMenuState extends State<ArcaneSidebarSubMenu> {
     final scope = _SidebarScope.of(context);
     final compact = w.collapsed || (scope?.collapsed ?? false);
     final name = w.badge == null ? w.label : '${w.label} (${w.badge})';
+    final face = scope?.face ?? SidebarFace.resolve(context.theme);
     final arrow = open ? ArcaneIcon.chevronDown() : ArcaneIcon.chevronRight();
+    final bool inside = scope?.inside ?? false;
+    final double gap = face?.rowGap ?? 4;
+    final double inset = compact ? 0 : face?.submenuInset(inside: inside) ?? 0;
+    final rows = Collection(gap: gap, children: w.children);
+    final bool tree = !compact && face != null && (face.ascii || face.classic);
     return Collection(
-      gap: 4,
+      gap: gap,
       children: [
         NavigationAction(
           expanded: open,
-          tooltip: compact ? name : null,
-          button: Button.outline(
-            semanticLabel: name,
-            label: compact ? null : name,
-            icon: compact ? w.icon ?? arrow : arrow,
-            size: ButtonSize.sm,
-            iconPosition: ButtonIconPosition.trailing,
-            fullWidth: true,
+          tooltip: compact ? name : '',
+          button: _fold(
+            face,
+            inside: inside,
+            name: name,
+            compact: compact,
+            icon: compact
+                ? w.icon ?? arrow
+                : !tree
+                ? arrow
+                : face.classic
+                ? w.icon
+                : null,
+            // Shadcn and the families with buttons put the arrow at the end.
+            iconPosition:
+                face != null && !face.shadcn && face.folds(inside: inside)
+                ? ButtonIconPosition.leading
+                : ButtonIconPosition.trailing,
+            open: tree ? open : null,
             onPressed: () => setState(() => open = !open),
           ),
         ),
@@ -354,9 +508,20 @@ class _SubMenuState extends State<ArcaneSidebarSubMenu> {
           _SidebarScope(
             compact,
             scope?.navigate,
-            face: scope?.face,
+            face: face,
             last: w.children.lastOrNull,
-            child: Collection(gap: 4, children: w.children),
+            inside: inside,
+            nested: true,
+            // Past the stem that the submenu itself hangs from.
+            rails: face?.classic == true ? const [false] : const [],
+            child: inset == 0
+                ? rows
+                : Row(
+                    children: [
+                      SizedBox(width: inset),
+                      Expanded(child: rows),
+                    ],
+                  ),
           ),
       ],
     );
@@ -374,18 +539,35 @@ class ArcaneSidebarSection extends StatelessWidget {
     super.key,
   });
   @override
-  Widget build(BuildContext context) => Collection(
-    gap: 6,
-    children: [
-      if (_SidebarScope.of(context)?.collapsed != true)
-        Wrap(
-          spacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [?icon, Text(label, heading: true)],
-        ),
-      ...children,
-    ],
-  );
+  Widget build(BuildContext context) {
+    final _SidebarScope? scope = _SidebarScope.of(context);
+    final SidebarFace? face = SidebarFace.resolve(context.theme);
+    final bool compact = scope?.collapsed ?? false;
+    final Widget group = Collection(
+      gap: switch (scope?.face?.style) {
+        ButtonStyleId.win95 => 0,
+        ButtonStyleId.shadcn || ButtonStyleId.studio => 2,
+        _ => 6,
+      },
+      children: [
+        if (!compact)
+          face?.heading(label, icon: icon, inside: scope?.inside ?? false) ??
+              SidebarFace.beside(icon, SidebarFace.plainTitle(label)),
+        ...children,
+      ],
+    );
+    if (face == null || !face.ascii && !face.classic) return group;
+    // The branches of a tree end with their section.
+    return _SidebarScope(
+      compact,
+      scope?.navigate,
+      face: scope?.face,
+      last: children.lastOrNull,
+      inside: scope?.inside ?? false,
+      rails: scope?.rails ?? const [],
+      child: group,
+    );
+  }
 }
 
 /// Represents a heading entry for the table of contents.
@@ -462,39 +644,93 @@ class ArcaneToc extends StatelessWidget {
          key: key,
        );
 
-  Iterable<Widget> links(List<TocEntry> nodes, int level) sync* {
-    for (final node in nodes) {
-      yield Padding(
-        padding: EdgeInsets.only(left: 12.0 * level.clamp(0, 5)),
-        child: ArcaneSidebarItem(
-          label: node.text,
-          selected: node.id == activeId,
-          href: Uri(fragment: node.id).toString(),
-          onTap: onNavigate == null ? null : () => onNavigate!(node.id),
-          icon: showTreeLines && level > 0
-              ? ArcaneIcon.cornerDownRight()
-              : null,
-        ),
+  ArcaneSidebarItem _link(TocEntry node, [ArcaneGlyph? icon]) =>
+      ArcaneSidebarItem(
+        label: node.text,
+        selected: node.id == activeId,
+        href: Uri(fragment: node.id).toString(),
+        onTap: onNavigate == null ? null : () => onNavigate!(node.id),
+        icon: icon,
       );
-      yield* links(node.children, level + 1);
+
+  Iterable<Widget> links(
+    List<TocEntry> nodes,
+    int level, {
+    required bool arrows,
+  }) sync* {
+    for (final node in nodes) {
+      final Widget item = _link(
+        node,
+        arrows && level > 0 ? ArcaneIcon.cornerDownRight() : null,
+      );
+      yield level == 0
+          ? item
+          : Row(
+              children: <Widget>[
+                SizedBox(width: 12.0 * level.clamp(0, 5)),
+                Expanded(child: item),
+              ],
+            );
+      yield* links(node.children, level + 1, arrows: arrows);
+    }
+  }
+
+  /// Terminal rows carry the lines of the levels above them.
+  Iterable<Widget> _branches(List<TocEntry> nodes, List<bool> rails) sync* {
+    for (final node in nodes) {
+      final ArcaneSidebarItem link = _link(node);
+      final bool end = identical(node, nodes.last);
+      yield _SidebarScope(
+        false,
+        null,
+        last: end ? link : const SizedBox.shrink(),
+        rails: rails,
+        child: link,
+      );
+      yield* _branches(node.children, [...rails, !end]);
     }
   }
 
   @override
-  Widget build(BuildContext context) => NavigationRegion(
-    label: title,
-    child: _SidebarScope(
-      false,
-      null,
-      child: Collection(
-        gap: 4,
-        children: [
-          Text(title, heading: true),
-          if (customContent != null) customContent! else ...links(entries, 0),
-        ],
+  Widget build(BuildContext context) {
+    final SidebarFace? face = SidebarFace.resolve(context.theme);
+    final Widget words = face?.title(title) ?? SidebarFace.plainTitle(title);
+    if (showTreeLines && customContent == null && face?.ascii == true) {
+      return NavigationRegion(
+        label: title,
+        child: Collection(
+          gap: 4,
+          children: [words, ..._branches(entries, const [])],
+        ),
+      );
+    }
+    // Shadcn shows the levels by their indent alone.
+    final bool plain = face?.shadcn == true;
+    final bool close = plain || face?.studio == true;
+    final List<Widget> rows = links(
+      entries,
+      0,
+      arrows: showTreeLines && !plain,
+    ).toList();
+    return NavigationRegion(
+      label: title,
+      child: _SidebarScope(
+        false,
+        null,
+        last: switch (rows.lastOrNull) {
+          Row(children: [..., Expanded(:final Widget child)]) => child,
+          final Widget? item => item,
+        },
+        child: Collection(
+          gap: close ? 2 : 4,
+          children: [
+            words,
+            if (customContent case final Widget content) content else ...rows,
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// An anchored navigation panel. Content may include arbitrary shared widgets.
@@ -513,7 +749,14 @@ class ArcaneNavDropdown extends Widget {
     super.key,
   }) : assert(width > 0 && width < double.infinity);
 
-  Button trigger(VoidCallback toggle) => Button.outline(
+  Button trigger(ArcaneTheme theme, VoidCallback toggle) => Button(
+    // The same quiet trigger as a menu beside it.
+    variant: switch (theme.controls.buttonStyle) {
+      ButtonStyleId.minimalism => ButtonVariant.ghost,
+      ButtonStyleId.arcane ||
+      ButtonStyleId.studio when Skin.covers(theme) => ButtonVariant.ghost,
+      _ => ButtonVariant.outline,
+    },
     label: label,
     icon: ArcaneIcon.chevronDown(),
     iconPosition: ButtonIconPosition.trailing,
@@ -530,6 +773,7 @@ class ArcaneNavDropdown extends Widget {
               close();
               navigate(uri);
             },
+      floating: true,
       child: content,
     );
   }
@@ -539,13 +783,15 @@ class ArcaneDropdownSectionHeader extends StatelessWidget {
   final String title;
   const ArcaneDropdownSectionHeader({required this.title, super.key});
   @override
-  Widget build(BuildContext context) => Text(title, heading: true);
+  Widget build(BuildContext context) =>
+      SidebarFace.resolve(context.theme)?.menuHeading(title) ??
+      SidebarFace.plainTitle(title);
 }
 
 class ArcaneDropdownDivider extends StatelessWidget {
   const ArcaneDropdownDivider({super.key});
   @override
-  Widget build(BuildContext context) => const ArcaneSeparator();
+  Widget build(BuildContext context) => _divider(context);
 }
 
 enum ArcaneDropdownItemStyle { simple, compact }
@@ -569,17 +815,70 @@ class ArcaneDropdownItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final compact = variant == ArcaneDropdownItemStyle.compact;
-    return Collection(
-      gap: compact ? 2 : 6,
-      children: [
-        ArcaneSidebarItem(
-          label: label,
-          icon: compact ? icon.sized(IconSize.sm) : icon,
-          href: href,
-          tooltip: description,
-          isExternal: isExternal,
+    final SidebarFace? face = SidebarFace.resolve(context.theme);
+    if (face != null && face.minimal) {
+      return ArcaneSidebarItem(
+        label: label,
+        icon: compact ? icon.sized(IconSize.sm) : icon,
+        href: href,
+        detail: compact ? null : description,
+        tooltip: compact ? description : null,
+        isExternal: isExternal,
+        menu: true,
+      );
+    }
+    final bool small =
+        compact ||
+        face != null && (face.arcane || face.classic || face.studio) ||
+        context.theme.controls.buttonStyle == ButtonStyleId.knowledgeBase;
+    final item = ArcaneSidebarItem(
+      label: label,
+      icon: small ? icon.sized(IconSize.sm) : icon,
+      href: href,
+      tooltip: compact ? description : null,
+      isExternal: isExternal,
+      menu: true,
+    );
+    final String? note = compact ? null : description;
+    if (face != null && (face.shadcn || face.studio) && note != null) {
+      final action = item.build(context);
+      return NavigationAction(
+        location: action.location,
+        external: action.external,
+        tabStop: action.tabStop,
+        button: SidebarButton(
+          face,
+          action.button,
+          selected: false,
+          menu: true,
+          note: note,
         ),
-        if (!compact && description != null) Text(description!, muted: true),
+      );
+    }
+    final EdgeInsets? inset = face?.noteInset(icon);
+    return Collection(
+      gap: inset == null
+          ? 6
+          : face!.neon || face.comic
+          ? 2
+          : 0,
+      children: [
+        item,
+        if (note != null)
+          if (inset == null)
+            Text(note, muted: true)
+          else
+            Padding(
+              padding: inset,
+              child: Text(
+                note,
+                muted: true,
+                size: face!.classic || face.book ? null : FontSize.sm,
+                style: face.book
+                    ? const TextStyle(fontSize: 14, height: 1.4)
+                    : null,
+              ),
+            ),
       ],
     );
   }

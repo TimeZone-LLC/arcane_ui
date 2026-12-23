@@ -1,4 +1,5 @@
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/comic_face.dart';
 import 'package:test/test.dart';
 
 void main() {
@@ -25,15 +26,73 @@ void main() {
     }
 
     const minimal = ButtonStyleId.minimalism;
-    const comic = ButtonStyleId.neucomic;
-    expect(decoration(minimal, false, Shadow.sm).boxShadow, isNull);
-    expect(decoration(minimal, false, Shadow.md).boxShadow, hasLength(1));
-    expect(decoration(minimal, false, Shadow.lg).boxShadow, hasLength(1));
-    for (final shadow in [Shadow.sm, Shadow.md, Shadow.lg]) {
-      expect(decoration(minimal, true, shadow).boxShadow, hasLength(2));
+    // Paper has no height, so a raised box stands on a sharp rule.
+    for (final dark in [false, true]) {
+      expect(decoration(minimal, dark, Shadow.sm).boxShadow, isNull);
+      for (final shadow in [Shadow.md, Shadow.lg]) {
+        final rule = decoration(minimal, dark, shadow).boxShadow!.single;
+        expect(rule.offsetY, 1);
+        expect(rule.blurRadius, 0);
+      }
     }
-    expect(decoration(comic, false, Shadow.none).borderRadius, Radius.md);
-    expect(decoration(comic, true, Shadow.none).borderRadius, Radius.none);
+  });
+
+  test('a framed NeuComic box is a ruled panel without a shadow', () {
+    BoxDecoration decoration(Radius? corner, BorderPreset? border) {
+      final ArcaneBox box = ArcaneBox(
+        borderRadius: corner,
+        border: border,
+        shadow: Shadow.lg,
+        child: const Text('Sample'),
+      );
+      final BuildContext context = BuildContext(
+        (_) => Theme(data: ArcaneTheme.neuComic, child: box),
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
+      );
+      return (box.build(context) as Container).decoration!;
+    }
+
+    for (final Radius? corner in <Radius?>[null, Radius.none, Radius.md]) {
+      final BoxDecoration panel = decoration(corner, BorderPreset.standard);
+      expect(panel, isA<ComicDecoration>());
+      expect((panel as ComicDecoration).edge, ComicEdge.panel);
+      expect(panel.boxShadow, isNull);
+    }
+    for (final (Radius? corner, BorderPreset? border) in [
+      (Radius.sm, BorderPreset.standard),
+      (Radius.md, null),
+      (Radius.md, BorderPreset.dashedStandard),
+    ]) {
+      expect(decoration(corner, border), isNot(isA<ComicDecoration>()));
+    }
+  });
+
+  test('a box keeps to the palette of high contrast', () {
+    for (final ArcaneTheme preset in ArcaneTheme.presets) {
+      final ArcaneTheme theme = preset.preferences(highContrast: true);
+      const ArcaneBox box = ArcaneBox(
+        borderRadius: Radius.md,
+        border: BorderPreset.standard,
+        shadow: Shadow.md,
+        child: Text('Sample'),
+      );
+      final BuildContext context = BuildContext(
+        (_) => Theme(data: theme, child: box),
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
+      );
+      final BoxDecoration decoration =
+          (box.build(context) as Container).decoration!;
+      if (theme.controls.buttonStyle == ButtonStyleId.ascii) continue;
+      expect(
+        decoration.border?.color,
+        Color(theme.borderColor),
+        reason: theme.name,
+      );
+    }
   });
 
   test('box colors resolve across compact and generated palettes', () {
@@ -75,9 +134,16 @@ void main() {
       );
       expect(Background.info.resolve(colors), colors.fill(ButtonVariant.info));
     }
-    expect(Background.navbar.resolve(Palette.dark)! >>> 24, 204);
-    expect(Background.overlay.resolve(Palette.light), 0x80000000);
-    expect(Background.accentContainer.resolve(Palette.dark)! >>> 24, 26);
+    final dark = Palette.dark.roles!;
+    expect(Background.navbar.resolve(Palette.dark), dark.navbar);
+    expect(Background.overlay.resolve(Palette.dark), dark.overlay);
+    expect(
+      Background.accentContainer.resolve(Palette.dark),
+      dark.primaryContainer,
+    );
+    expect(Background.navbar.resolve(Palette.contrast)! >>> 24, 204);
+    expect(Background.overlay.resolve(Palette.contrast), 0x80000000);
+    expect(Background.accentContainer.resolve(Palette.contrast)! >>> 24, 26);
   });
 
   test('centered bottom presets preserve the fixed edge', () {
@@ -236,8 +302,14 @@ void main() {
       expect(const RadiusConfig.sharp().md, 0);
       expect(const RadiusConfig.dense().sm, 4);
       expect(const RadiusConfig.uniform(5).xs, 5);
-      expect(Radius.md.resolve(ArcaneTheme.shadcn), 8);
-      expect(ArcaneTheme.shadcn.radius, 12);
+      expect(Radius.values.map((Radius r) => r.resolve(ArcaneTheme.shadcn)), [
+        0,
+        4,
+        6,
+        10,
+      ]);
+      expect(ArcaneTheme.shadcn.radius, 10);
+      expect(Radius.md.resolve(ArcaneTheme.knowledgeBase), 0);
     },
   );
   test('the theme validator rejects CSS stacks and invalid radii', () {

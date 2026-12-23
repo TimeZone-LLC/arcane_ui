@@ -66,7 +66,8 @@ abstract class InheritedWidget extends Widget {
 }
 
 /// Resolves user preferences once for a subtree before either host renders it.
-class ArcaneThemeProvider extends StatelessWidget {
+/// The resolved theme stays the same object until one of the settings changes.
+class ArcaneThemeProvider extends StatefulWidget {
   final ArcaneTheme theme;
   final Brightness brightness;
   final bool highContrast, reduceMotion;
@@ -84,8 +85,33 @@ class ArcaneThemeProvider extends StatelessWidget {
   static ArcaneThemeProvider? of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<Theme>()?._provider;
 
+  bool _matches(ArcaneThemeProvider? other) =>
+      other != null &&
+      theme == other.theme &&
+      brightness == other.brightness &&
+      highContrast == other.highContrast &&
+      reduceMotion == other.reduceMotion;
+
+  ArcaneTheme _resolve() => theme.preferences(
+    dark: brightness == Brightness.dark,
+    highContrast: highContrast,
+    reduceMotion: reduceMotion,
+  );
+
   @override
-  Widget build(BuildContext context) => Theme._resolve(this);
+  State<ArcaneThemeProvider> createState() => _ArcaneThemeProviderState();
+}
+
+class _ArcaneThemeProviderState extends State<ArcaneThemeProvider> {
+  late ArcaneTheme _resolved = widget._resolve();
+
+  @override
+  void didUpdateWidget(ArcaneThemeProvider oldWidget) {
+    if (!widget._matches(oldWidget)) _resolved = widget._resolve();
+  }
+
+  @override
+  Widget build(BuildContext context) => Theme._provided(widget, _resolved);
 }
 
 class Theme extends InheritedWidget {
@@ -95,18 +121,16 @@ class Theme extends InheritedWidget {
   const Theme({required this.data, required super.child, super.key})
     : _provider = null;
 
-  Theme._resolve(ArcaneThemeProvider provider)
+  Theme._provided(ArcaneThemeProvider provider, this.data)
     : _provider = provider,
-      data = provider.theme.preferences(
-        dark: provider.brightness == Brightness.dark,
-        highContrast: provider.highContrast,
-        reduceMotion: provider.reduceMotion,
-      ),
       super(child: provider.child);
 
   @override
   bool updateShouldNotify(Theme oldWidget) =>
-      oldWidget.data != data || oldWidget._provider != _provider;
+      oldWidget.data != data ||
+      (_provider == null
+          ? oldWidget._provider != null
+          : !_provider._matches(oldWidget._provider));
 }
 
 extension ArcaneThemeContext on BuildContext {

@@ -31,6 +31,19 @@ final class ArcaneGlyph extends Widget {
   ArcaneGlyph sized(IconSize size) =>
       ArcaneGlyph(codepoint, name, size: size, key: key);
   String get character => String.fromCharCode(codepoint);
+
+  /// Points along the reading direction, so a right-to-left page mirrors it.
+  bool get directional => const <String>{
+    'arrowLeft',
+    'arrowRight',
+    'chevronFirst',
+    'chevronLast',
+    'chevronLeft',
+    'chevronRight',
+    'chevronsLeft',
+    'chevronsRight',
+    'cornerDownRight',
+  }.contains(name);
   String get description =>
       name.replaceAllMapped(RegExp('[A-Z]'), (m) => ' ${m[0]!.toLowerCase()}');
 }

@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/picker_face.dart';
+import 'package:arcane_ui/calendar_face.dart' show CalendarPopup;
 import 'package:test/test.dart';
+
+import 'nested.dart';
 
 final context = BuildContext(
   (_) => null,
@@ -282,7 +286,8 @@ void main() {
           onClear: () => events.add('clear'),
         );
     final binding = mount(picker());
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
+    List<Widget> field() => view().children;
     ArcaneDialog dialog() => view().children.last as ArcaneDialog;
     List<ArcaneSelect> fields() =>
         (dialog().child as Collection).children.cast<ArcaneSelect>();
@@ -302,7 +307,10 @@ void main() {
     final stale = dialog();
     stale.onClose!();
     (stale.actions!.last as Button).onPressed!();
-    (view().children[2] as Button).onPressed!();
+    field()
+        .whereType<Button>()
+        .singleWhere((button) => button.label == 'Clear time')
+        .onPressed!();
     expect(dialog().isOpen, isTrue);
     binding.update(picker(clock24: true));
     expect(fields(), hasLength(2));
@@ -310,7 +318,7 @@ void main() {
     fields().first.select('0');
     binding.update(picker(disabled: true));
     expect(dialog().isOpen, isFalse);
-    expect((view().children[1] as Button).enabled, isFalse);
+    expect(field().whereType<ChoiceTrigger>().single.enabled, isFalse);
     original.first.select('1');
     stale.onClose!();
     (stale.actions!.last as Button).onPressed!();
@@ -333,25 +341,23 @@ void main() {
         onGoToToday: () => events.add('today'),
       );
       final binding = mount(grid(4));
-      Collection view() => binding.build() as Collection;
-      List<Widget> header() => (view().children.first as Wrap).children;
-      Button day(String label) {
-        final scroll = view().children.last as SingleChildScrollView;
-        final table = (scroll.child as SizedBox).child as Collection;
-        return table.children
-            .whereType<Row>()
-            .expand((r) => r.children)
-            .whereType<SizedBox>()
-            .map((cell) => cell.child)
-            .whereType<Button>()
-            .firstWhere((b) => b.label == label);
-      }
+      List<Widget> view() => nested(binding.build(), context).toList();
+      Button action(String name) => view().whereType<Button>().singleWhere(
+        (b) => b.semanticLabel == name,
+      );
+      Button day(String label) => view()
+          .whereType<Button>()
+          .where((b) => b.pressed != null)
+          .firstWhere((b) => b.label == label);
 
-      expect((header().first as Button).enabled, isFalse);
-      final next = header()[2] as Button;
+      expect(action('Previous month').enabled, isFalse);
+      final next = action('Next month');
       next.onPressed!();
-      (header().last as Button).onPressed!();
-      expect((header()[1] as Text).data, '2026 / 4');
+      action('Today').onPressed!();
+      expect(
+        view().whereType<Text>().map((t) => t.data),
+        contains('April 2026'),
+      );
       expect(day('5').enabled, isFalse);
       expect(day('7').pressed, isTrue);
       expect(day('9').enabled, isFalse);
@@ -383,12 +389,12 @@ void main() {
       onRangeSelect: (range) => events.add('range ${range.start.day}'),
     );
     final binding = mount(picker(false));
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
     ArcaneDialog dialog() => view().children.last as ArcaneDialog;
     (view().children.first as Button).onPressed!();
     expect(dialog().isOpen, isFalse);
     binding.update(picker(true));
-    final grid = dialog().child as ArcaneCalendar;
+    final grid = (dialog().child as CalendarPopup).child as ArcaneCalendar;
     expect(grid.minDate, DateTime(2026, 4));
     expect(grid.maxDate, DateTime(2026, 5));
     final span = DateRange.ordered(
@@ -400,7 +406,7 @@ void main() {
     dialog().onClose!();
     binding.update(picker(false));
     grid.onRangeSelect!(span);
-    (view().children[1] as Button).onPressed!();
+    (view().children.first as ChoiceTrigger).face!.clear!();
     expect(events, ['toggle', 'range 10', 'toggle', 'clear']);
   });
 
@@ -434,7 +440,7 @@ void main() {
         (update) => update(),
       );
       addTearDown(binding.dispose);
-      Collection view() => binding.build() as Collection;
+      PickerControl view() => binding.build() as PickerControl;
       final clear = (view().children.first as ChoiceTrigger).face!.clear!;
       binding.update(picker());
       clear();
@@ -465,8 +471,8 @@ void main() {
         showSeconds: true,
       );
       final a = mount(picker(0));
-      Collection view() => a.build() as Collection;
-      void open() => (view().children.first as Button).onPressed!();
+      PickerControl view() => a.build() as PickerControl;
+      void open() => view().trigger.onPressed!();
       ArcaneDialog dialog() => view().children.last as ArcaneDialog;
       ArcaneSelect select(int index) =>
           (dialog().child as Collection).children[index] as ArcaneSelect;

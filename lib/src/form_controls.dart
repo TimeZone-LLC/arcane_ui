@@ -369,6 +369,13 @@ class _ColorEditorState extends State<_ColorEditor> {
   @override
   Widget build(BuildContext context) {
     final color = widget.value;
+    final ArcaneTheme theme = context.theme;
+    final ComicPrint? print = ComicPrint.of(theme);
+    final FieldFace? face = theme.fieldFace(ButtonSize.md);
+    final bool classic = face?.classic ?? false;
+    final bool shadcn = face?.shadcn ?? false;
+    final bool framed = face != null && face.borderWidth > 0;
+    final double line = framed ? face.borderWidth : 1;
     Widget channel(String name, int shift) {
       return ArcaneSlider(
         label: '${widget.label} $name',
@@ -401,7 +408,39 @@ class _ColorEditorState extends State<_ColorEditor> {
           error: draft == null ? null : 'Enter six hexadecimal digits.',
           onChanged: edit,
         ),
-        Container(color: color, height: 24),
+        if (classic)
+          Container(color: color, height: 24)
+        else
+          Container(
+            height: print != null || shadcn ? 24 : 24 + line * 2,
+            decoration: print != null
+                ? ComicDecoration(fill: color.value, line: print.line)
+                : BoxDecoration(
+                    color: color,
+                    borderRadius: face != null && face.radius > 0
+                        ? Radius.sm
+                        : Radius.none,
+                    // Without an outline a pale color would vanish into the page.
+                    border: Border(
+                      color: Color(
+                        shadcn
+                            ? theme.borderColor
+                            : framed
+                            ? face.border
+                            : theme.colors.muted,
+                      ),
+                      width: line,
+                    ),
+                    boxShadow: [
+                      if (face != null && face.shadowOffset > 0)
+                        BoxShadow(
+                          color: Color(face.shadowColor),
+                          offsetX: face.shadowOffset,
+                          offsetY: face.shadowOffset,
+                        ),
+                    ],
+                  ),
+          ),
         channel('red', 16),
         channel('green', 8),
         channel('blue', 0),

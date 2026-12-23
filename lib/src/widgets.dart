@@ -118,6 +118,9 @@ class BoxConstraints {
   /// Browser layout viewport in CSS pixels, including any scrollbar gutter.
   /// Use [maxWidth] for the space available to this widget.
   final double? viewportWidth;
+
+  /// Whether the main pointer is a finger, which needs larger targets.
+  final bool touch;
   final double minWidth,
       minHeight,
       maxWidth,
@@ -126,6 +129,7 @@ class BoxConstraints {
       textScale;
   const BoxConstraints({
     this.viewportWidth,
+    this.touch = false,
     this.minWidth = 0,
     this.minHeight = 0,
     this.maxWidth = double.infinity,
@@ -207,6 +211,32 @@ class Row extends Flex {
     super.gapSize,
     super.key,
   }) : super(direction: Axis.horizontal);
+}
+
+/// An icon or another mark and the words beside it.
+class MarkRow extends Row {
+  final Widget mark, words;
+
+  /// Least width of long words, in ems. On the web they go below the mark
+  /// where they get less.
+  final double room;
+  MarkRow({
+    required this.mark,
+    required this.words,
+    this.room = 6,
+    super.crossAxisAlignment,
+    super.mainAxisSize,
+    super.spacing = 8,
+    super.key,
+  }) : super(
+         children: [
+           mark,
+           if (mainAxisSize == MainAxisSize.min)
+             Flexible(child: words)
+           else
+             Expanded(child: words),
+         ],
+       );
 }
 
 class Column extends Flex {
@@ -342,18 +372,16 @@ class AspectRatio extends Widget {
 }
 
 enum Radius {
-  none(0),
-  xs(4),
-  sm(6),
-  md(8);
+  none,
+  xs,
+  sm,
+  md;
 
-  final double pixels;
-  const Radius(this.pixels);
   double resolve(ArcaneTheme theme) => switch (this) {
     none => 0,
-    xs => theme.radii?.xs ?? pixels,
-    sm => theme.radii?.sm ?? pixels,
-    md => theme.radii?.md ?? pixels,
+    xs => theme.corners.xs,
+    sm => theme.corners.sm,
+    md => theme.corners.md,
   };
 }
 
@@ -361,8 +389,22 @@ class Border {
   final Color color;
   final double width;
   final bool dashed;
+
+  /// Color of the bottom rule when the box has no sides.
+  final Color? foot;
   const Border({required this.color, this.width = 1, this.dashed = false})
-    : assert(width >= 0 && width < double.infinity);
+    : foot = null,
+      assert(width >= 0 && width < double.infinity);
+
+  /// A rule above and one below, without sides. [width] is the weight of the
+  /// upper one. The lower one is always a hairline.
+  const Border.ruled({
+    required this.color,
+    required Color this.foot,
+    this.width = 1,
+  }) : dashed = false,
+       assert(width >= 0 && width < double.infinity);
+  bool get ruled => foot != null;
   const Border.all({
     required Color color,
     double width = 1,
@@ -524,7 +566,9 @@ class Icon extends Widget {
        _text = null,
        _size = null;
 
-  String get glyph => _text ?? _factory!(size: catalogueSize!).character;
+  /// The drawing behind [Icon.catalogue].
+  ArcaneGlyph? get catalogue => _factory?.call(size: catalogueSize!);
+  String get glyph => _text ?? catalogue!.character;
   double? get size => _size ?? catalogueSize?.pixels;
 }
 
@@ -831,11 +875,6 @@ class ControlGroup extends Widget {
   const ControlGroup({required this.child, this.id, this.label, super.key});
 }
 
-class Badge extends Widget {
-  final String label;
-  const Badge({required this.label, super.key});
-}
-
 enum ButtonType {
   button,
   submit,
@@ -874,6 +913,20 @@ class Button extends Widget {
   final ButtonIconPosition iconPosition;
   String? get accessibleName =>
       loading ? 'Loading…' : semanticLabel ?? label ?? icon?.description;
+
+  /// The label, or the words of a child without a style of its own. Both
+  /// take the type of the button.
+  String? get words =>
+      label ??
+      switch (child) {
+        final Text text => text.bare,
+        _ => null,
+      };
+
+  /// An icon, a number or a button that stays down keeps close to its content.
+  /// Only a command word claims the full width of a push button.
+  bool get compact =>
+      pressed != null || !loading && child == null && (label?.length ?? 0) <= 2;
   final VoidCallback? onPressed;
 
   /// Run [onPressed] before following [href] or submitting or resetting the
@@ -905,7 +958,7 @@ class Button extends Widget {
   });
 
   /// Preserve all callbacks and semantics when adapting an existing button.
-  Button.from(Button button)
+  Button.from(Button button, {ButtonVariant? variant, ButtonSize? size})
     : this(
         key: button.key,
         id: button.id,
@@ -919,8 +972,8 @@ class Button extends Widget {
         onPressed: button.onPressed,
         pressed: button.pressed,
         preserveDefaultAction: button.preserveDefaultAction,
-        variant: button.variant,
-        size: button.size,
+        variant: variant ?? button.variant,
+        size: size ?? button.size,
         disabled: button.disabled,
         loading: button.loading,
         fullWidth: button.fullWidth,
@@ -1150,6 +1203,20 @@ class Button extends Widget {
   }
 }
 
+/// Empties the field it belongs to and usually leaves with that press. The host
+/// then gives the focus back to the field.
+class ClearButton extends Button {
+  const ClearButton({
+    super.label,
+    super.semanticLabel,
+    super.icon,
+    super.size,
+    super.disabled,
+    super.onPressed,
+    super.key,
+  }) : super.ghost();
+}
+
 class ProgressBar extends Widget {
   final double value;
   final String label;
@@ -1303,6 +1370,9 @@ class Checkbox extends Widget {
 class ToggleSwitch extends Checkbox {
   final bool labelLeft, invalid;
   final String? describedBy;
+
+  /// Names of the two states, for the families that write them in the switch.
+  final (String on, String off) states;
   const ToggleSwitch({
     required super.value,
     required super.label,
@@ -1315,6 +1385,7 @@ class ToggleSwitch extends Checkbox {
     this.labelLeft = false,
     this.invalid = false,
     this.describedBy,
+    this.states = const ('On', 'Off'),
     super.onChanged,
     super.key,
   });
@@ -1394,7 +1465,8 @@ class AsciiField extends Widget {
   bool get usesFittedGrid => fitGrid || child != null;
   final AsciiFieldController? controller;
   final double strength;
-  final AsciiPalette palette;
+  final AsciiPalette? _palette;
+  AsciiPalette get palette => _palette ?? AsciiPalette.deepSpace;
   final AsciiEffect effect;
   final AsciiInteraction interaction;
   final AsciiGlyphs glyphs;
@@ -1406,7 +1478,7 @@ class AsciiField extends Widget {
     this.fitGrid = false,
     this.controller,
     this.strength = 1,
-    this.palette = AsciiPalette.deepSpace,
+    this._palette,
     this.effect = AsciiEffect.nebula,
     this.interaction = AsciiInteraction.scene,
     this.glyphs = AsciiGlyphs.original,
@@ -1417,6 +1489,26 @@ class AsciiField extends Widget {
     this.label,
     super.key,
   }) : assert(height > 0 && speed >= 0 && density >= 0 && density <= 4);
+
+  /// Without a palette of its own, a scene takes the screen of [theme].
+  AsciiField under(ArcaneTheme theme) => _palette != null
+      ? this
+      : AsciiField(
+          key: key,
+          fitGrid: fitGrid,
+          controller: controller,
+          strength: strength,
+          palette: AsciiPalette.screen(theme),
+          effect: effect,
+          interaction: interaction,
+          glyphs: glyphs,
+          seed: seed,
+          speed: speed,
+          density: density,
+          height: height,
+          label: label,
+          child: child,
+        );
 
   /// The original observatory fills its bounds with 6 by 10 pixel cells.
   /// Reduce both axes together when the animation misses its frame budget.
@@ -1445,12 +1537,12 @@ class ArcaneGap extends SizedBox {
 class ArcaneAspectRatio extends AspectRatio {
   double get ratio => aspectRatio;
 
-  double? clipRadius(ArcaneTheme theme) =>
-      switch (theme.controls?.buttonStyle) {
-        ButtonStyleId.neon ||
-        ButtonStyleId.neucomic => Radius.md.resolve(theme),
-        _ => null,
-      };
+  double? clipRadius(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+    ButtonStyleId.arcane ||
+    ButtonStyleId.neon ||
+    ButtonStyleId.studio => Radius.md.resolve(theme),
+    _ => null,
+  };
 
   const ArcaneAspectRatio({
     required double ratio,

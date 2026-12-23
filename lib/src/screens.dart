@@ -1,3 +1,4 @@
+import 'package:arcane_ui/neon_face.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/layout.dart';
@@ -6,7 +7,9 @@ import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/sidebar.dart';
 import 'package:arcane_ui/src/views.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
+import 'package:characters/characters.dart';
 
 class Screen extends StatelessWidget {
   final Widget child;
@@ -308,9 +311,14 @@ class Fab extends StatelessWidget implements ButtonSource {
   Widget build(BuildContext context) {
     final button = this.button;
     final target = button.destination;
-    return target == null
+    final Widget face = target == null
         ? button
         : NavigationAction(button: button, location: target);
+    final ArcaneTheme theme = context.theme;
+    // A drawn frame has no fill, so what scrolls below would show through.
+    return theme.controls.buttonStyle == ButtonStyleId.ascii
+        ? Container(color: Color(theme.colors.background), child: face)
+        : face;
   }
 }
 
@@ -440,11 +448,13 @@ class ArcaneItem extends Widget {
   final String? href;
   final bool external;
   final ValueChanged<Uri>? onNavigate;
+
+  /// Name of a link that shows no words of its own.
+  final String? semanticLabel;
   Widget linkContent(ArcaneTheme theme) {
-    final sheet = theme.controls?.buttonStyle;
+    final sheet = theme.controls.buttonStyle;
     final text = child;
-    if (sheet == null ||
-        text is! Text ||
+    if (text is! Text ||
         text.style != null ||
         text.role != TextRole.inline ||
         text.color != null ||
@@ -464,13 +474,16 @@ class ArcaneItem extends Widget {
     }
     final bold =
         sheet == ButtonStyleId.neucomic || sheet == ButtonStyleId.neubrutalism;
+    final palette = theme.colors.roles;
     final ink = bold
         ? theme.colors.ink
-        : sheet == ButtonStyleId.ascii
+        : palette == null
         ? theme.colors.accent
-        : theme.colors.roles?.isDark == true
-        ? 0xff9e9eff
-        : 0xff0000ee;
+        : sheet == ButtonStyleId.neon
+        ? palette.glow
+        : sheet == ButtonStyleId.win95 || sheet == ButtonStyleId.studio
+        ? theme.colors.accentInk
+        : Skin.legible(palette, palette.primary, 0);
     return Text(
       text.data,
       style: text
@@ -479,6 +492,10 @@ class ArcaneItem extends Widget {
             color: Color(ink),
             fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
             decoration: TextDecoration.underline,
+            decorationThickness: sheet == ButtonStyleId.neubrutalism ? 2 : null,
+            decorationColor: sheet == ButtonStyleId.shadcn
+                ? Color(ink).withAlpha(115)
+                : null,
           ),
       selectable: text.selectable,
       maxLines: text.maxLines,
@@ -493,6 +510,7 @@ class ArcaneItem extends Widget {
     this.href,
     this.external = false,
     this.onNavigate,
+    this.semanticLabel,
     super.key,
   });
 }
@@ -511,24 +529,52 @@ class Logo extends StatelessWidget {
     super.key,
   });
   @override
-  Widget build(BuildContext context) => ArcaneItem(
-    href: href,
-    onNavigate: onNavigate,
-    child: Row(
-      spacing: 10,
-      children: [
-        ?icon,
-        Expanded(
-          child: Collection(
-            gap: 2,
-            children: [
-              Text(title, weight: FontWeight.bold, selectable: false),
-              if (subtitle != null)
-                Text(subtitle!, muted: true, selectable: false),
-            ],
-          ),
+  Widget build(BuildContext context) {
+    // A strip of icons has no room for words.
+    if (sidebarCollapsed(context)) {
+      return ArcaneItem(
+        href: href,
+        onNavigate: onNavigate,
+        semanticLabel: title,
+        child: Align(
+          child:
+              icon ??
+              Text(
+                title.characters.take(1).toUpperCase().string,
+                weight: FontWeight.bold,
+                selectable: false,
+              ),
         ),
-      ],
-    ),
-  );
+      );
+    }
+    return ArcaneItem(
+      href: href,
+      onNavigate: onNavigate,
+      child: Row(
+        spacing: 10,
+        children: [
+          ?icon,
+          Expanded(
+            child: Collection(
+              gap: 2,
+              children: [
+                Text(
+                  title,
+                  weight: FontWeight.bold,
+                  size:
+                      context.theme.controls.buttonStyle ==
+                          ButtonStyleId.neucomic
+                      ? FontSize.lg
+                      : null,
+                  selectable: false,
+                ),
+                if (subtitle != null)
+                  Text(subtitle!, muted: true, selectable: false),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

@@ -133,7 +133,8 @@ void main() {
         final theme = scheme.theme;
         expect(theme.surfaceStyle, SurfaceStyle.terminal);
         expect(theme.radius, 0);
-        expect(theme.font, 'monospace');
+        expect(theme.font, 'ArcaneMono');
+        expect(theme.controls, same(ArcaneTheme.ascii.controls));
         expect(
           theme.preferences(highContrast: true).colors,
           same(Palette.contrast),

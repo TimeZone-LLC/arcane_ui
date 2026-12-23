@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:arcane_ui/card_face.dart';
+import 'package:arcane_ui/src/compact.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 /// The header and footer sit outside the main action and can have their own
 /// controls. As in the original renderer, a destination takes priority over a tap.
@@ -78,6 +81,12 @@ class ArcaneFlexiCards extends StatefulWidget {
          widthPostLock == null ||
              (widthPostLock > 0 && widthPostLock < double.infinity),
        );
+
+  /// Milliseconds a card takes to open. Studio answers the pointer at once.
+  int pace(ArcaneTheme theme) =>
+      theme.reducedMotion || theme.controls.buttonStyle == ButtonStyleId.studio
+      ? 0
+      : transitionDuration;
 
   @override
   State<ArcaneFlexiCards> createState() => _FlexiState();
@@ -216,7 +225,27 @@ class FlexiCardRun extends Widget {
     super.key,
   });
 
-  Widget content(int index) {
+  /// Outline of a tile and the depth of the slab under it.
+  ({int edge, double border, double depth}) frame(
+    ArcaneTheme theme,
+    int index,
+  ) {
+    final selected = active == index;
+    if (Skin.covers(theme)) {
+      final face = CardFace(theme);
+      if (face.brutal) {
+        return (edge: face.edge, border: face.border, depth: selected ? 8 : 5);
+      }
+    }
+    return (
+      edge: selected ? theme.colors.focusRing : theme.borderColor,
+      border: math.max(1, theme.borderWidth),
+      depth: 0,
+    );
+  }
+
+  /// [padding] is less where the host's frame already keeps its distance.
+  Widget content(int index, {double padding = 20}) {
     final item = group.items[index];
     final passive = item.href == null && item.onTap == null;
     return Collection(
@@ -228,30 +257,45 @@ class FlexiCardRun extends Widget {
           variant: CardVariant.ghost,
           fillWidth: true,
           labelInContent: true,
-          padding: const EdgeInsets.all(20),
+          padding: EdgeInsets.all(padding),
           href: item.href,
           onNavigate: item.onNavigate,
           onTap: item.href != null ? null : item.onTap ?? () => pin(index),
           pressed: passive ? pinned == index : null,
           ariaLabel: '${item.shortText} ${item.longText}',
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 10,
-            children: [
-              item.icon.sized(IconSize.xl),
-              Text(
-                item.shortText,
-                weight: FontWeight.w600,
-                size: FontSize.lg,
-                selectable: false,
-              ),
-              Text(item.longText, muted: true, selectable: false),
-            ],
-          ),
+          child: _FlexiCopy(item),
         ),
         if (item.footer != null)
           Padding(padding: const EdgeInsets.all(12), child: item.footer!),
+      ],
+    );
+  }
+}
+
+class _FlexiCopy extends StatelessWidget {
+  final FlexiCardItem item;
+  const _FlexiCopy(this.item);
+
+  @override
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool panel = switch (theme.controls.buttonStyle) {
+      ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+      _ => false,
+    };
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 10,
+      children: [
+        cardMark(theme, item.icon, plain: panel ? IconSize.md : IconSize.xl),
+        Text(
+          item.shortText,
+          weight: FontWeight.w600,
+          size: panel ? null : FontSize.lg,
+          selectable: false,
+        ),
+        compactCopy(Text(item.longText, muted: true, selectable: false), theme),
       ],
     );
   }

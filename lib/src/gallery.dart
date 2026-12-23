@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:arcane_ui/src/cards.dart';
 import 'package:arcane_ui/src/components.dart';
+import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/layout.dart';
 import 'package:arcane_ui/src/runtime.dart';
@@ -197,18 +198,39 @@ class _GalleryState extends State<ArcaneGallery> {
     final visible = placement != ArcaneGalleryCaptionPlacement.hidden;
     final showTitle = visible && item.title?.trim().isNotEmpty == true;
     final showMeta = visible && item.meta?.trim().isNotEmpty == true;
-    final caption = showTitle || showMeta
-        ? Padding(
-            padding: const EdgeInsets.all(8),
-            child: Collection(
-              gap: 4,
-              children: [
-                if (showTitle) Text(item.title!, weight: FontWeight.bold),
-                if (showMeta) Text.bodySmall(item.meta!),
-              ],
-            ),
-          )
-        : null;
+    final ComicPrint? print = ComicPrint.of(context.theme);
+    Widget? caption;
+    if (showTitle || showMeta) {
+      final lettering = print == null
+          ? null
+          : TextStyle(
+              color: Color(print.captionInk),
+              fontFamily: context.theme.typefaces.controlOrSans,
+            );
+      caption = Padding(
+        padding: const EdgeInsets.all(8),
+        child: Collection(
+          gap: print == null ? 4 : 0,
+          children: [
+            if (showTitle)
+              Text(item.title!, weight: FontWeight.bold, style: lettering),
+            if (showMeta)
+              Text.bodySmall(
+                item.meta!,
+                style: print == null
+                    ? null
+                    : TextStyle(color: Color(print.captionInk)),
+              ),
+          ],
+        ),
+      );
+      if (print != null) {
+        caption = Container(color: Color(print.caption), child: caption);
+      }
+    }
+    final Widget? rule = print == null || caption == null
+        ? null
+        : Container(height: 2, color: Color(print.line));
     final height =
         width /
         (widget.layout == ArcaneGalleryLayout.grid ? 1 : media.aspectRatio);
@@ -230,7 +252,10 @@ class _GalleryState extends State<ArcaneGallery> {
       gap: 8,
       children: [
         Card(
-          padding: const EdgeInsets.all(0),
+          // An image painted edge to edge would cover the Win95 bevel.
+          padding: EdgeInsets.all(
+            context.theme.surfaceStyle == SurfaceStyle.classic ? 4 : 0,
+          ),
           ariaLabel: label,
           clipContent: true,
           labelInContent:
@@ -239,13 +264,17 @@ class _GalleryState extends State<ArcaneGallery> {
           onTap: item.onTap,
           onNavigate: widget.onNavigate,
           child: Collection(
-            gap: 8,
+            gap: print == null ? 8 : 0,
             children: [
-              if (placement == ArcaneGalleryCaptionPlacement.aboveMedia)
+              if (placement == ArcaneGalleryCaptionPlacement.aboveMedia) ...[
                 ?caption,
+                ?rule,
+              ],
               SizedBox(height: height, child: image),
-              if (placement == ArcaneGalleryCaptionPlacement.belowMedia)
+              if (placement == ArcaneGalleryCaptionPlacement.belowMedia) ...[
+                ?rule,
                 ?caption,
+              ],
             ],
           ),
         ),
@@ -310,7 +339,7 @@ class _GalleryState extends State<ArcaneGallery> {
                 runSpacing: 4,
                 children: [
                   if (active >= 0)
-                    for (final (direction, icon) in [
+                    for (final (String direction, ArcaneGlyph arrow) in [
                       ('Left', ArcaneIcon.arrowLeft()),
                       ('Right', ArcaneIcon.arrowRight()),
                       ('Up', ArcaneIcon.arrowUp()),
@@ -319,7 +348,9 @@ class _GalleryState extends State<ArcaneGallery> {
                       IconButton(
                         tooltip:
                             'Move ${board.label(active)} ${direction.toLowerCase()}',
-                        icon: icon,
+                        // A side of the screen, not of the line. The name keeps
+                        // it from turning on a right-to-left page.
+                        icon: ArcaneGlyph(arrow.codepoint, 'side$direction'),
                         onPressed: () => board.keyPress(
                           active,
                           'Arrow$direction',

@@ -2,8 +2,8 @@ import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/fields.dart';
 import 'package:arcane_ui/src/overlay.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/selection.dart';
 import 'package:arcane_ui/src/widgets.dart';
-import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 String _two(int number) => number.toString().padLeft(2, '0');
 
@@ -158,6 +158,9 @@ class _TimePickerState extends State<ArcaneTimePicker> {
   Widget build(BuildContext context) {
     final w = widget;
     final label = w.label;
+    final ArcaneFieldScope? form = ArcaneFieldScope.forControl(context, w);
+    final String? name = label ?? form?.label?.text;
+    final bool disabled = w.disabled || form?.disabled == true;
     final text =
         w.displayText ??
         w.value?.format(use24Hour: w.use24Hour, showSeconds: w.showSeconds) ??
@@ -165,12 +168,9 @@ class _TimePickerState extends State<ArcaneTimePicker> {
         'Select time...';
     final time = draft;
     final controlled = w.isOpen != null;
-    final visible = !w.disabled && (w.isOpen ?? time != null);
+    final visible = !disabled && (w.isOpen ?? time != null);
     bool current() =>
-        mounted &&
-        identical(widget, w) &&
-        !w.disabled &&
-        identical(time, draft);
+        mounted && identical(widget, w) && !disabled && identical(time, draft);
     VoidCallback? guard(VoidCallback? action) => action == null
         ? null
         : () {
@@ -182,28 +182,42 @@ class _TimePickerState extends State<ArcaneTimePicker> {
             if (current() && visible) action(n);
           };
     final cancel = guard(controlled ? w.onCancel ?? w.onToggle : close);
-    return Collection(
-      gap: 6,
+    final PickerFace? face = PickerFace.resolve(
+      context.theme,
+      w.size.buttonSize,
+      label,
+      kind: PickerKind.time,
+    );
+    final ChoiceTrigger trigger = ChoiceTrigger(
+      face: face,
+      dialogId: w.id,
+      expanded: visible,
+      label: text,
+      semanticLabel: name == null ? text : '$name, $text',
+      size: w.size.buttonSize,
+      disabled: disabled || !w.enabled,
+      invalid: w.error != null || form?.invalid == true,
+      note: w.error,
+      empty: w.displayText == null && w.value == null,
+      ownDirection: true,
+      onPressed: guard(controlled ? w.onToggle : open),
+    );
+    final PickerControl control = PickerControl(
+      gap: PickerFace.spacing(face, note: w.error != null),
       children: [
-        if (label != null) Text(label),
-        Button.outline(
-          label: text,
-          semanticLabel: label == null ? text : '$label, $text',
-          size: ButtonSize.values.byName(w.size.name),
-          disabled: !w.enabled,
-          onPressed: guard(controlled ? w.onToggle : open),
-        ),
+        if (face == null && label != null) Text(label),
+        trigger,
         if (controlled && w.clearable && w.value != null && w.onClear != null)
-          Button.ghost(
+          ClearButton(
             label: 'Clear time',
-            disabled: w.disabled,
+            disabled: disabled,
             onPressed: guard(w.onClear),
           ),
         if (w.error != null) ArcaneFieldError(w.error),
         ArcaneDialog(
           id: w.id,
           isOpen: visible,
-          title: label ?? 'Choose time',
+          title: name ?? 'Choose time',
           onClose: cancel,
           showCloseButton: false,
           child: !visible
@@ -257,6 +271,7 @@ class _TimePickerState extends State<ArcaneTimePicker> {
         ),
       ],
     );
+    return ArcaneFieldScope.bind(context, w, control, primitive: trigger);
   }
 }
 

@@ -384,6 +384,12 @@ enum AsciiPalette {
     this.coral,
   );
 
+  /// Colors of a screen on a page of [theme]. The glass is dark by day too.
+  static AsciiPalette screen(ArcaneTheme theme) =>
+      theme.controls.buttonStyle == ButtonStyleId.neon
+      ? phosphorDark
+      : deepSpace;
+
   /// Color roles shared by the Ascii scene and application controls.
   ThemeSeed get seed => ThemeSeed(
     primary: cyan,
@@ -445,14 +451,8 @@ enum AsciiScheme {
   final AsciiPalette light, dark;
 
   /// Use the scheme for application controls as well as scene glyphs.
-  ArcaneTheme get theme => ArcaneTheme(
+  ArcaneTheme get theme => ArcaneTheme.ascii.recolor(
     'Ascii / $label',
-    columns: ArcaneTheme.ascii.columns,
-    surfaceStyle: ArcaneTheme.ascii.surfaceStyle,
-    galleryCaptionPlacement: ArcaneTheme.ascii.galleryCaptionPlacement,
-    icons: ArcaneTheme.ascii.icons,
-    font: ArcaneTheme.ascii.font,
-    radius: ArcaneTheme.ascii.radius,
     colors: Palette.fromSeed(light.seed),
     darkColors: Palette.fromSeed(dark.seed),
   );

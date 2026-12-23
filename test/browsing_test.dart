@@ -14,22 +14,26 @@ void main() {
     )!;
     final neon = face(ButtonStyleId.neon, NeonTheme.green.lightSeed);
     expect(neon.frameFill, neon.palette.secondary);
-    expect(neon.fill(true), neon.palette.card);
-    expect(neon.ink(true), 0xff065f46);
+    expect(neon.border(true), neon.palette.ring);
+    expect(neon.border(false), 0);
+    expect(
+      contrastRatio(neon.ink(true), neon.fill(true)),
+      greaterThanOrEqualTo(4.5),
+    );
     final comic = face(
       ButtonStyleId.neucomic,
       NeubrutalismTheme.red.lightSeed(NeubrutalismVariant.neuComic),
     );
-    expect(comic.fill(true), 0xffe5dfd2);
+    expect(comic.fill(true), ComicPrint(comic.palette).tone);
     expect(comic.border(true), 0xff171717);
     expect(comic.border(false), 0);
     final brutal = face(
       ButtonStyleId.neubrutalism,
       NeubrutalismTheme.yellow.darkSeed(NeubrutalismVariant.classic),
     );
-    expect(brutal.border(true), 0xff080808);
+    expect(brutal.border(true), 0xff000000);
     expect(brutal.border(false), brutal.palette.border);
-    expect(brutal.shadowOffset, 1);
+    expect(brutal.shadowOffset, 4);
   });
 
   test(

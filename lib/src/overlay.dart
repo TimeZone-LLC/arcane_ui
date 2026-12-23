@@ -1,7 +1,13 @@
+import 'package:arcane_ui/calendar_face.dart' show CalendarPopup;
 import 'package:arcane_ui/src/components.dart';
+import 'package:arcane_ui/src/fields.dart'
+    show ArcaneFieldError, ArcaneFieldScope;
+import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/panel_extent.dart';
 import 'package:arcane_ui/src/runtime.dart';
-import 'package:arcane_ui/src/selection.dart' show ChoiceTrigger, PickerFace;
+import 'package:arcane_ui/src/selection.dart'
+    show ChoiceTrigger, PickerControl, PickerFace, PickerKind;
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
@@ -128,28 +134,51 @@ class ArcaneDialog extends StatelessWidget {
   bool get showDragHandle => false;
   PanelExtent? get panelWidth => null;
   PanelExtent? get panelHeight => null;
+
+  /// The width this theme gives the panel, and the most it may take.
+  (PanelExtent?, double) span(ArcaneTheme theme) => (panelWidth, maxWidth);
   Widget? get heading => title == null ? null : Text(title!, heading: true);
 
+  /// Whether one of the actions destroys something.
+  bool get destructive =>
+      actions?.whereType<Button>().any(
+        (Button action) => action.variant == ButtonVariant.destructive,
+      ) ??
+      false;
+
+  /// Whether the title bar closes the panel. Every window of Windows 95 has a
+  /// close button when Escape closes it.
+  bool closesFromTitle(ArcaneTheme theme) =>
+      onClose != null &&
+      (showTitleCloseButton ??
+          (showCloseButton ||
+              escapeCloses && Skin.covers(theme) && Skin(theme).classic));
+
   @override
-  Widget build(BuildContext context) => Panel(
-    animate: animate,
-    id: id,
-    escapeCloses: escapeCloses,
-    focusTrap: focusTrap,
-    restoreFocus: restoreFocus,
-    alert: alert,
-    isOpen: isOpen,
-    placement: placement,
-    showBackdrop: showBackdrop,
-    showDragHandle: showDragHandle && !placement.side,
-    width: panelWidth,
-    height: panelHeight,
-    label: title ?? defaultLabel,
-    onClose: onClose,
-    barrierDismissible: barrierDismissible,
-    maxWidth: maxWidth,
-    content: buildContent(),
-  );
+  Widget build(BuildContext context) {
+    // The web compiler refuses this record as a pattern in an app without
+    // sheets.
+    final (PanelExtent?, double) size = span(context.theme);
+    return Panel(
+      animate: animate,
+      id: id,
+      escapeCloses: escapeCloses,
+      focusTrap: focusTrap,
+      restoreFocus: restoreFocus,
+      alert: alert,
+      isOpen: isOpen,
+      placement: placement,
+      showBackdrop: showBackdrop,
+      showDragHandle: showDragHandle && !placement.side,
+      width: size.$1,
+      height: panelHeight,
+      label: title ?? defaultLabel,
+      onClose: onClose,
+      barrierDismissible: barrierDismissible,
+      maxWidth: size.$2,
+      content: buildContent(),
+    );
+  }
 
   Widget buildContent() => Collection(
     children: [
@@ -194,6 +223,27 @@ abstract class _EdgePanel extends ArcaneDialog {
 
   bool get closeOnBackdropClick => barrierDismissible;
   String? get description => null;
+
+  /// Whether the app asked for a width or for the whole window.
+  bool get sized;
+
+  /// ShadCN keeps a strip of the page beside a side panel, and gives a sheet
+  /// the width of a dialog.
+  @override
+  (PanelExtent?, double) span(ArcaneTheme theme) {
+    final (PanelExtent?, double) size = super.span(theme);
+    if (sized ||
+        size.$2.isFinite ||
+        theme.controls.buttonStyle != ButtonStyleId.shadcn) {
+      return size;
+    }
+    return placement.side
+        ? (
+            PanelExtent.least([size.$1!, const PanelExtent.fraction(.8)]),
+            size.$2,
+          )
+        : (size.$1, 512);
+  }
 
   @override
   Widget buildContent() => Collection(
@@ -309,6 +359,8 @@ class ArcaneSheet extends _EdgePanel {
   @override
   String get defaultLabel => 'Sheet';
   @override
+  bool get sized => size == SheetSize.full;
+  @override
   PanelExtent? get panelWidth =>
       placement.side ? PanelExtent.pixels(size.sideWidth ?? 500) : null;
   @override
@@ -418,6 +470,8 @@ class ArcaneDrawer extends _EdgePanel {
   PanelPlacement get placement => PanelPlacement.values.byName(position.name);
   @override
   String get defaultLabel => 'Drawer';
+  @override
+  bool get sized => width != null || size == DrawerSize.full;
   @override
   PanelExtent get panelWidth =>
       PanelExtent.parse(width) ??
@@ -535,11 +589,8 @@ class ArcaneDatePicker extends StatefulWidget {
 
 /// The web adapter anchors the calendar to this trigger. Other hosts can
 /// render the collection unchanged, including the modal dialog.
-class DatePickerControl extends Collection {
+class DatePickerControl extends PickerControl {
   const DatePickerControl._({required super.children, required super.gap});
-
-  ChoiceTrigger get trigger => children.whereType<ChoiceTrigger>().first;
-  ArcaneDialog get panel => children.last as ArcaneDialog;
 }
 
 class _DatePickerState extends State<ArcaneDatePicker> {
@@ -579,11 +630,14 @@ class _DatePickerState extends State<ArcaneDatePicker> {
     final span = w.rangeValue;
     final chosen = range ? span != null : date != null;
     final controlled = w.isOpen != null;
-    final visible = !w.disabled && (w.isOpen ?? open);
+    final ArcaneFieldScope? form = ArcaneFieldScope.forControl(context, w);
+    final String? name = w.label ?? form?.label?.text;
+    final bool disabled = w.disabled || form?.disabled == true;
+    final visible = !disabled && (w.isOpen ?? open);
     bool current() =>
         mounted &&
         identical(widget, w) &&
-        !w.disabled &&
+        !disabled &&
         (w.isOpen ?? open) == visible;
     void toggle() {
       if (!current() || !enabled) return;
@@ -619,34 +673,38 @@ class _DatePickerState extends State<ArcaneDatePicker> {
       context.theme,
       size,
       w.label,
-      date: true,
-      clear: enabled && canClear ? clear : null,
+      kind: PickerKind.date,
+      clear: enabled && !disabled && canClear ? clear : null,
     );
-    return DatePickerControl._(
-      gap: face == null ? 6 : 0,
+    final ChoiceTrigger trigger = ChoiceTrigger(
+      face: face,
+      dialogId: w.id,
+      expanded: visible,
+      empty: w.displayText == null && !chosen,
+      invalid: w.error != null || form?.invalid == true,
+      note: w.error,
+      label: text,
+      semanticLabel: name == null ? text : '$name, $text',
+      size: size,
+      disabled: disabled || !enabled,
+      onPressed: toggle,
+    );
+    final DatePickerControl control = DatePickerControl._(
+      gap: PickerFace.spacing(face, note: w.error != null),
       children: [
         if (face == null && w.label != null) Text(w.label!),
-        ChoiceTrigger(
-          face: face,
-          dialogId: w.id,
-          expanded: visible,
-          label: text,
-          semanticLabel: w.label == null ? text : '${w.label}, $text',
-          size: size,
-          disabled: !enabled,
-          onPressed: toggle,
-        ),
+        trigger,
         if (face?.clear == null && controlled && canClear)
-          Button.ghost(
+          ClearButton(
             label: 'Clear date',
-            disabled: w.disabled,
+            disabled: disabled,
             onPressed: clear,
           ),
-        if (w.error != null) Text(w.error!),
+        if (w.error != null) ArcaneFieldError(w.error),
         ArcaneDialog(
           id: w.id,
           isOpen: visible,
-          title: w.label ?? (range ? 'Choose date range' : 'Choose date'),
+          title: name ?? (range ? 'Choose date range' : 'Choose date'),
           onClose: enabled ? toggle : null,
           actions: [
             if (!controlled && w.clearable && chosen)
@@ -657,39 +715,42 @@ class _DatePickerState extends State<ArcaneDatePicker> {
                 },
               ),
           ],
-          child:
-              w.calendar ??
-              ArcaneCalendar(
-                mode: w.mode,
-                selected: date,
-                selectedRange: span,
-                minDate: w.minDate,
-                maxDate: w.maxDate,
-                disabledDates: w.disabledDates,
-                onSelect: controlled && w.onSelect == null
-                    ? null
-                    : (day) {
-                        if (!visible || !current()) return;
-                        if (controlled) {
-                          w.onSelect!(day);
-                        } else {
-                          select(date: day);
-                        }
-                      },
-                onRangeSelect: controlled && w.onRangeSelect == null
-                    ? null
-                    : (dates) {
-                        if (!visible || !current()) return;
-                        if (controlled) {
-                          w.onRangeSelect!(dates);
-                        } else {
-                          select(span: dates);
-                        }
-                      },
-              ),
+          child: CalendarPopup(
+            child:
+                w.calendar ??
+                ArcaneCalendar(
+                  mode: w.mode,
+                  selected: date,
+                  selectedRange: span,
+                  minDate: w.minDate,
+                  maxDate: w.maxDate,
+                  disabledDates: w.disabledDates,
+                  onSelect: controlled && w.onSelect == null
+                      ? null
+                      : (day) {
+                          if (!visible || !current()) return;
+                          if (controlled) {
+                            w.onSelect!(day);
+                          } else {
+                            select(date: day);
+                          }
+                        },
+                  onRangeSelect: controlled && w.onRangeSelect == null
+                      ? null
+                      : (dates) {
+                          if (!visible || !current()) return;
+                          if (controlled) {
+                            w.onRangeSelect!(dates);
+                          } else {
+                            select(span: dates);
+                          }
+                        },
+                ),
+          ),
         ),
       ],
     );
+    return ArcaneFieldScope.bind(context, w, control, primitive: trigger);
   }
 }
 
@@ -726,6 +787,32 @@ class ArcaneActionSheet extends StatelessWidget {
     this.cancelLabel = 'Cancel',
     super.key,
   });
+
+  /// Terminal rows are framed and start with their icon. The bracketed button
+  /// is a short label, so it closes the list.
+  bool _framed(BuildContext context) =>
+      context.theme.controls.buttonStyle == ButtonStyleId.ascii;
+
+  Button _button(ActionSheetItem action, {required bool framed}) => Button(
+    label: [if (action.icon != null) action.icon!, action.label].join(' '),
+    icon: switch (action.trailing) {
+      final ArcaneGlyph mark => mark,
+      _ => null,
+    },
+    iconPosition: framed
+        ? ButtonIconPosition.leading
+        : ButtonIconPosition.trailing,
+    variant: action.destructive
+        ? ButtonVariant.destructive
+        : framed
+        ? ButtonVariant.outline
+        : ButtonVariant.secondary,
+    disabled: action.disabled,
+    onPressed: () {
+      action.onTap?.call();
+      if (action.closeOnTap) onClose?.call();
+    },
+  );
   @override
   Widget build(BuildContext context) => ArcaneSheet(
     title: title,
@@ -737,29 +824,25 @@ class ArcaneActionSheet extends StatelessWidget {
       gap: 8,
       children: [
         for (final action in actions)
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: Button(
-                  label: [
-                    if (action.icon != null) action.icon!,
-                    action.label,
-                  ].join(' '),
-                  variant: action.destructive
-                      ? ButtonVariant.destructive
-                      : ButtonVariant.secondary,
-                  disabled: action.disabled,
-                  onPressed: () {
-                    action.onTap?.call();
-                    if (action.closeOnTap) onClose?.call();
-                  },
-                ),
-              ),
-              ?action.trailing,
-            ],
+          if (action.trailing case final Widget trailing
+              when trailing is! ArcaneGlyph)
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(child: _button(action, framed: _framed(context))),
+                trailing,
+              ],
+            )
+          else
+            _button(action, framed: _framed(context)),
+        if (showCancel)
+          Button(
+            label: cancelLabel,
+            variant: _framed(context)
+                ? ButtonVariant.secondary
+                : ButtonVariant.outline,
+            onPressed: onClose,
           ),
-        if (showCancel) Button.outline(label: cancelLabel, onPressed: onClose),
       ],
     ),
   );

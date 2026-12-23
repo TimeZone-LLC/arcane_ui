@@ -9,6 +9,8 @@ void main() {
       (ButtonStyleId.shadcn, 1.0, .5, 1000, 0),
       (ButtonStyleId.minimalism, .45, .9, 900, 0),
       (ButtonStyleId.neubrutalism, .55, .85, 700, 0),
+      (ButtonStyleId.neon, 1.0, .5, 1000, 0),
+      (ButtonStyleId.knowledgeBase, 1.0, .6, 1400, 0),
     ]) {
       final theme = ArcaneTheme(
         id.name,
@@ -24,11 +26,7 @@ void main() {
       expect(placeholder.pulse(theme.preferences(reduceMotion: true)), isNull);
       expect(const ArcaneSkeleton(animate: false).pulse(theme), isNull);
     }
-    for (final id in [
-      ButtonStyleId.neon,
-      ButtonStyleId.win95,
-      ButtonStyleId.neucomic,
-    ]) {
+    for (final id in [ButtonStyleId.win95, ButtonStyleId.neucomic]) {
       final theme = ArcaneTheme(
         id.name,
         columns: ArcaneTheme.grid,
@@ -39,17 +37,23 @@ void main() {
     }
   });
 
-  test('Minimalism and Shadcn skeletons use the palette accent', () {
-    const seed = ThemeSeed(primary: 0xff101014, accent: 0xffe3e1dc);
-    for (final id in [ButtonStyleId.minimalism, ButtonStyleId.shadcn]) {
-      final theme = ArcaneTheme(
+  test('Minimalism and Shadcn skeletons use a quiet palette fill', () {
+    const seed = ThemeSeed(
+      primary: 0xff101014,
+      accent: 0xffe3e1dc,
+      secondary: 0xffececec,
+    );
+    final colors = Palette.fromSeed(seed);
+    int surface(ButtonStyleId id) => const ArcaneSkeleton().surface(
+      ArcaneTheme(
         id.name,
         columns: ArcaneTheme.grid,
-        colors: Palette.fromSeed(seed),
+        colors: colors,
         controls: ControlConfig(buttonStyle: id),
-      );
-      expect(const ArcaneSkeleton().surface(theme), seed.accent);
-    }
+      ),
+    );
+    expect(surface(ButtonStyleId.shadcn), seed.secondary);
+    expect(surface(ButtonStyleId.minimalism), colors.roles!.accentHover);
   });
 
   test(
@@ -117,5 +121,14 @@ void main() {
       () => ArcaneSeparator.dashed(margin: -1),
       throwsA(isA<AssertionError>()),
     );
+  });
+
+  test('the rules come closer to an icon than to a caption', () {
+    final ArcaneSeparator icon = ArcaneSeparator.withIcon(
+      icon: ArcaneIcon.calendarDays(),
+    );
+    const ArcaneSeparator words = ArcaneSeparator(label: 'Reviews');
+    expect(icon.labelGap(ArcaneTheme.shadcn), 8);
+    expect(words.labelGap(ArcaneTheme.shadcn), 16);
   });
 }

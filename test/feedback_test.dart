@@ -1,42 +1,37 @@
 import 'package:arcane_ui/alert_face.dart';
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/pixel_icon.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 void main() {
-  test('Win95 checkmark has two strokes that join inside the disk', () {
-    final theme = ArcaneTheme(
-      'classic',
-      columns: ArcaneTheme.grid,
-      controls: const ControlConfig(buttonStyle: ButtonStyleId.win95),
-      colors: Palette.fromSeed(const ThemeSeed(primary: 0xff2563eb)),
-    );
-    final face = AlertFace.resolve(
-      theme,
-      const ArcaneAlert.success(title: 'Published'),
-    )!;
-    final glyph = face.glyph as SizedBox;
-    expect((glyph.width, glyph.height), (32, 32));
-    final marks = (glyph.child as Stack).children.cast<Positioned>();
-    final white = <(int, int)>{};
-    for (final mark in marks) {
-      final left = mark.left!, top = mark.top!;
-      final right = left + mark.width!, bottom = top + mark.height!;
-      for (final edge in [left, top, right, bottom]) {
-        expect(edge, inInclusiveRange(0, 32));
-        expect(edge, edge.roundToDouble());
-      }
-      if ((mark.child as Container).color!.value != 0xffffffff) continue;
-      for (var y = top.toInt(); y < bottom; y++) {
-        for (var x = left.toInt(); x < right; x++) {
-          white.add((x, y));
-        }
-      }
+  test('Win95 alerts show message box drawings at twice their grid', () {
+    for (final ColorVariant color in ColorVariant.values) {
+      final AlertFace face = AlertFace.resolve(
+        ArcaneTheme.win95,
+        AlertBody(ArcaneAlert(color: color, title: 'Published'), null),
+      )!;
+      final ArcaneGlyph glyph = face.glyph as ArcaneGlyph;
+      expect(glyph.size.pixels, 2 * PixelIcon.side);
+      expect(PixelIcon.of(ArcaneTheme.win95, glyph.codepoint), isNotNull);
     }
-    // Tip, two separate arms, and the base of the check.
-    expect(white, containsAll([(24, 6), (8, 12), (22, 12), (14, 24)]));
-    expect(white, isNot(contains((14, 12))));
-    for (var x = 6; x <= 20; x++) {
-      expect(white, contains((x, 17)));
+  });
+
+  test('the mark of an alert never stands above its panel', () {
+    for (final ArcaneTheme preset in ArcaneTheme.presets) {
+      final ArcaneTheme small = ArcaneTheme(
+        preset.name,
+        columns: ArcaneTheme.grid,
+        controls: preset.controls,
+        colors: preset.colors,
+        bodySize: 13,
+      );
+      final AlertFace face = AlertFace.resolve(
+        small,
+        const AlertBody(ArcaneAlert.info(title: 'Saved'), null),
+      )!;
+      expect(face.markTop, greaterThanOrEqualTo(0), reason: preset.name);
     }
   });
 
@@ -214,12 +209,38 @@ void main() {
       secondaryAction: cancel,
       variant: EmptyStateStyle.card,
     ).build(context) as Card;
-    final column = error.child! as Column;
-    expect((column.children.last as Wrap).children, [retry, cancel]);
+    final actions = nested(error, context).whereType<Wrap>().single;
+    expect(actions.children, [retry, cancel]);
     expect(ArcaneEmptyState.noData().build(context), isA<Padding>());
+    // Only the ShadCN card centers its content in a taller row.
+    for (final (ArcaneTheme theme, EmptyStateStyle variant, int centers) in [
+      (ArcaneTheme.shadcn, EmptyStateStyle.centered, 0),
+      (ArcaneTheme.shadcn, EmptyStateStyle.card, 1),
+      (ArcaneTheme.win95, EmptyStateStyle.card, 0),
+      (ArcaneTheme.neon, EmptyStateStyle.card, 0),
+    ]) {
+      final BuildContext themed = BuildContext(
+        (Type type) => type == Theme ? Theme(data: theme, child: retry) : null,
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
+      );
+      expect(
+        nested(
+          ArcaneEmptyState.noData(variant: variant).build(themed),
+          themed,
+        ).whereType<Center>(),
+        hasLength(centers),
+        reason: '${theme.name} $variant',
+      );
+    }
     expect(
-      ArcaneEmptyState.offline(variant: EmptyStateStyle.compact).build(context),
-      isA<Column>(),
+      nested(
+        ArcaneEmptyState.offline(variant: EmptyStateStyle.compact)
+            .build(context),
+        context,
+      ).whereType<Column>().single.crossAxisAlignment,
+      CrossAxisAlignment.start,
     );
     expect(ArcaneEmptyState.noResults().icon!.name, 'search');
   });

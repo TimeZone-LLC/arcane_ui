@@ -301,9 +301,10 @@ class ArcaneSlider extends StatelessWidget {
               isRange
                   ? '${format(effectiveMin)} – ${format(effectiveMax)}'
                   : format(effectiveValue),
+              ownDirection: true,
             )
           else if (showBounds && label == null)
-            Text('${format(min)} – ${format(max)}'),
+            Text('${format(min)} – ${format(max)}', ownDirection: true),
         ],
       );
 }
@@ -393,14 +394,15 @@ class ArcaneProgressBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = value.clamp(0.0, 1.0);
-    final face = MeterFace.resolve(context.theme);
-    if (face != null &&
-        size == ComponentSize.md &&
-        !indeterminate &&
-        trackColor == null &&
-        indicatorColor == null &&
-        variant == ProgressVariant.primary) {
-      return MeterBar(face, value: amount, label: label, showValue: showValue);
+    final face = MeterFace.progress(context.theme, this);
+    if (face != null) {
+      return MeterBar(
+        face,
+        value: amount,
+        label: label,
+        showValue: showValue,
+        indeterminate: indeterminate,
+      );
     }
     return Collection(
       gap: 4,

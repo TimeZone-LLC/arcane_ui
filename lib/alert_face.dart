@@ -1,248 +1,418 @@
+import 'dart:math' as math;
+
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/neon_face.dart';
+import 'package:arcane_ui/src/skin.dart';
+import 'package:arcane_ui/studio_face.dart';
 
-/// Panel and text metrics for the original subtle and accent alerts.
-class AlertFace {
-  final ButtonStyleId style;
-  final ThemePalette p;
+typedef _AlertMetrics = ({
+  double x,
+  double y,
+  double gap,
+  double titleGap,
+  double titleSize,
+  double titleHeight,
+  int titleWeight,
+  double tracking,
+  double bodySize,
+  double bodyHeight,
+  double mark,
+  double markTop,
+  double markLine,
+});
+
+/// Panel, text and glyph metrics for every alert style.
+class AlertFace extends Skin {
   final ArcaneAlert alert;
-  const AlertFace._(this.style, this.p, this.alert);
 
-  static AlertFace? resolve(ArcaneTheme t, ArcaneAlert alert) {
-    final style = t.controls?.buttonStyle, palette = t.colors.roles;
-    if (style == null ||
-        palette == null ||
-        alert.variant == AlertStyle.outline ||
-        alert.variant == AlertStyle.solid) {
-      return null;
-    }
-    return AlertFace._(style, palette, alert);
-  }
+  /// Neon, Shadcn and Studio set the actions of a toast on one line with its
+  /// message.
+  final bool raisedLine;
+  const AlertFace._(super.theme, this.alert, this.raisedLine);
 
-  bool get ascii => style == ButtonStyleId.ascii;
-  bool get classic => style == ButtonStyleId.win95;
-  bool get neon => style == ButtonStyleId.neon;
-  bool get comic => style == ButtonStyleId.neucomic;
-  bool get brutal => style == ButtonStyleId.neubrutalism;
-  bool get bold => comic || brutal;
-  bool get simple =>
-      style == ButtonStyleId.minimalism || style == ButtonStyleId.shadcn;
+  static AlertFace? resolve(ArcaneTheme theme, AlertBody body) =>
+      Skin.covers(theme)
+      ? AlertFace._(
+          theme,
+          body.alert,
+          body.floating &&
+              const {
+                ButtonStyleId.neon,
+                ButtonStyleId.shadcn,
+                ButtonStyleId.studio,
+              }.contains(theme.controls.buttonStyle),
+        )
+      : null;
+
+  ThemePalette get p => palette;
   bool get accent => alert.variant == AlertStyle.accent;
+  bool get outline => alert.variant == AlertStyle.outline;
+  bool get solid => alert.variant == AlertStyle.solid;
+
+  /// Win95 panels are raised from the page unless they are only outlined.
+  bool get raised => classic && !outline;
+
+  _AlertMetrics get _m => switch (style) {
+    ButtonStyleId.ascii => (
+      x: 25.6,
+      y: 25.6,
+      gap: 16,
+      titleGap: 0,
+      titleSize: 16,
+      titleHeight: 1.6,
+      titleWeight: 700,
+      tracking: 0,
+      bodySize: 16,
+      bodyHeight: 1.6,
+      mark: 16,
+      markTop: 0,
+      markLine: 1.6,
+    ),
+    ButtonStyleId.minimalism => (
+      x: 12,
+      y: 12,
+      gap: 12,
+      titleGap: 2,
+      titleSize: 14,
+      titleHeight: 20 / 14,
+      titleWeight: 600,
+      tracking: 0,
+      bodySize: 14,
+      bodyHeight: 20 / 14,
+      mark: 16,
+      markTop: 2,
+      markLine: 1,
+    ),
+    ButtonStyleId.win95 => (
+      x: 12,
+      y: 12,
+      gap: 12,
+      titleGap: 0,
+      titleSize: 14,
+      titleHeight: 16 / 14,
+      titleWeight: 700,
+      tracking: 0,
+      bodySize: 14,
+      bodyHeight: 20 / 14,
+      mark: 32,
+      markTop: 0,
+      markLine: 1,
+    ),
+    ButtonStyleId.neon => (
+      x: 16,
+      y: 14,
+      gap: 12,
+      titleGap: 2,
+      titleSize: 15,
+      titleHeight: 1.45,
+      titleWeight: 600,
+      tracking: 0,
+      bodySize: 14,
+      bodyHeight: 1.55,
+      mark: 20,
+      markTop: 1,
+      markLine: 1,
+    ),
+    ButtonStyleId.shadcn => (
+      x: 16,
+      y: 12,
+      gap: 12,
+      titleGap: 2,
+      titleSize: 14,
+      titleHeight: 20 / 14,
+      titleWeight: 500,
+      tracking: -.14,
+      bodySize: 14,
+      bodyHeight: 20 / 14,
+      mark: 16,
+      markTop: 2,
+      markLine: 1,
+    ),
+    ButtonStyleId.neucomic => (
+      x: 16,
+      y: 14,
+      gap: 12,
+      titleGap: 2,
+      titleSize: 16,
+      titleHeight: 1.35,
+      titleWeight: 700,
+      tracking: 0,
+      bodySize: 15,
+      bodyHeight: 1.5,
+      mark: 36,
+      markTop: 0,
+      markLine: 1,
+    ),
+    ButtonStyleId.neubrutalism => (
+      x: 18,
+      y: 16,
+      gap: 12,
+      titleGap: 4,
+      titleSize: 17,
+      titleHeight: 1.2,
+      titleWeight: 700,
+      tracking: 0,
+      bodySize: 15,
+      bodyHeight: 1.5,
+      mark: 32,
+      markTop: 0,
+      markLine: 1,
+    ),
+    ButtonStyleId.knowledgeBase => (
+      x: 18,
+      y: 14,
+      gap: 12,
+      titleGap: 2,
+      titleSize: 17,
+      titleHeight: 1.4,
+      titleWeight: 600,
+      tracking: 0,
+      bodySize: 16,
+      bodyHeight: 1.5,
+      mark: 16,
+      markTop: 4,
+      markLine: 1,
+    ),
+    ButtonStyleId.arcane => (
+      x: theme.gap,
+      y: theme.gap * .875,
+      gap: 12,
+      titleGap: 2,
+      titleSize: theme.bodySize,
+      titleHeight: 1.4,
+      titleWeight: 600,
+      tracking: 0,
+      bodySize: controls.fontSize,
+      bodyHeight: 1.5,
+      mark: 20,
+      markTop: theme.bodySize * .7 - 10,
+      markLine: 1,
+    ),
+    ButtonStyleId.studio => (
+      x: denseInset,
+      y: theme.gap,
+      gap: theme.gap,
+      titleGap: 2,
+      titleSize: theme.bodySize,
+      titleHeight: 1.4,
+      titleWeight: 600,
+      tracking: 0,
+      bodySize: denseText,
+      bodyHeight: 1.4,
+      mark: 16,
+      // In the middle of the first line.
+      markTop: ((theme.bodySize * 1.4 - 16) / 2).roundToDouble(),
+      markLine: 1,
+    ),
+  };
+
+  double get x => _m.x;
+  double get y => _m.y;
+  double get gap => _m.gap;
+  double get titleGap => _m.titleGap;
+
+  /// Without a title the message of a Shadcn toast carries it alone.
+  int get bodyWeight =>
+      brutal || shadcn && raisedLine && alert.title == null ? 500 : 400;
+  double get titleSize => _m.titleSize;
+  double get titleHeight => _m.titleHeight;
+  int get titleWeight => _m.titleWeight;
+  double get tracking => _m.tracking;
+  double get bodySize => _m.bodySize;
+  double get bodyHeight => _m.bodyHeight;
+  double get markSize => _m.mark;
+
+  /// The mark is taller than the line of a small title.
+  double get markTop => math.max(0, _m.markTop);
+  double get markLineHeight => _m.markLine;
 
   int get tone => switch (alert.color) {
     ColorVariant.info => ascii ? p.primary : p.info,
     ColorVariant.success => p.success,
     ColorVariant.warning => p.warning,
     ColorVariant.destructive => p.destructive,
-    ColorVariant.primary => p.primary,
+    ColorVariant.primary => studio ? p.ring : p.primary,
     ColorVariant.secondary => p.mutedForeground,
   };
-  int get fill => simple && accent ? Color(tone).withAlpha(26).value : p.card;
-  int get border => comic
-      ? (p.isDark ? 0xff111315 : 0xff171717)
-      : brutal
-      ? (p.isDark ? 0xff080808 : 0xff000000)
-      : simple && !accent
-      ? p.border
-      : tone;
-  int get titleInk => ascii
-      ? tone
-      : simple
-      ? p.cardForeground
-      : p.foreground;
-  int get bodyInk => simple || neon ? p.mutedForeground : p.foreground;
-  int get markInk => comic
-      ? 0xff171717
-      : brutal
-      ? 0xff000000
-      : neon
-      ? p.foreground
-      : tone;
-  int get high => p.isDark ? 0xff8e8e8e : 0xffffffff;
-  int get low => p.isDark ? 0xff1c1c1c : 0xff808080;
-  int get middle => p.isDark ? 0xff646464 : 0xffdfdfdf;
-  double get shadow => brutal ? (p.isDark ? 3 : 5) : 0;
-  double get radius => style == ButtonStyleId.shadcn
-      ? 8
-      : neon
-      ? 4
-      : 0;
-  double get stroke => ascii || classic
-      ? 0
-      : brutal
-      ? 4
-      : simple && !accent
-      ? 1
-      : 2;
-  double get x => ascii
-      ? 25.6
-      : bold
-      ? 18
-      : 16;
-  double get y => ascii
-      ? 25.6
-      : classic
-      ? 14.4
-      : simple
-      ? 12
-      : 16;
-  double get gap => ascii ? 16 : 12;
-  double get titleGap => simple
-      ? 2
-      : bold
-      ? 4
-      : 0;
-  double get titleSize => simple
-      ? 14
-      : comic
-      ? 14.4
-      : 16;
-  double get bodySize => simple || bold ? 14 : 16;
-  double get titleHeight => simple
-      ? 20 / 14
-      : comic
-      ? 1.4
-      : brutal
-      ? 1.1
-      : 1.6;
-  double get bodyHeight => simple
-      ? 20 / 14
-      : comic
-      ? 1.55
-      : brutal
-      ? 1.5
-      : 1.6;
-  double get tracking => simple
-      ? -.14
-      : brutal
-      ? -.16
-      : 0;
-  int get titleWeight => simple
-      ? 500
-      : brutal
-      ? 900
-      : 700;
-  String get font => ascii
-      ? 'ArcaneMono'
-      : classic && !p.isDark
-      ? 'Pixelated MS Sans Serif'
-      : 'Akzidenz-GroteskPro';
-  String get titleFont => brutal ? 'Space Grotesk' : font;
-  double get markSize => comic
-      ? 26
-      : brutal
-      ? 24
-      : simple
-      ? 16
-      : 32;
-  double get markTop => simple
-      ? 2
-      : bold
-      ? 1
-      : 0;
-  double get markLineHeight => switch (style) {
-    ButtonStyleId.neon => 1.6,
-    ButtonStyleId.neucomic => 1.5,
-    ButtonStyleId.neubrutalism => 1.7,
-    _ => 1,
+
+  (int, int) get _solid => switch (alert.color) {
+    ColorVariant.info =>
+      ascii ? (p.primary, p.primaryForeground) : (p.info, p.infoForeground),
+    ColorVariant.success => (p.success, p.successForeground),
+    ColorVariant.warning => (p.warning, p.warningForeground),
+    ColorVariant.destructive => (p.destructive, p.destructiveForeground),
+    ColorVariant.primary => (p.primary, p.primaryForeground),
+    ColorVariant.secondary => (p.secondary, p.secondaryForeground),
   };
-  String? get symbol => alert.icon != null || simple || classic
-      ? null
-      : switch (alert.color) {
-          ColorVariant.success => neon ? 'ok' : '✓',
-          ColorVariant.destructive => '×',
-          ColorVariant.warning => '!',
-          _ => bold ? 'ℹ\uFE0E' : 'i',
+
+  int get _tint => Color(tone).withAlpha(26).value;
+
+  /// The container of a status: printed paper in a narration box.
+  int get _paper => switch (alert.color) {
+    ColorVariant.info => p.infoContainer,
+    ColorVariant.success => p.successContainer,
+    ColorVariant.warning => p.warningContainer,
+    ColorVariant.destructive => p.destructiveContainer,
+    ColorVariant.primary => p.primaryContainer,
+    ColorVariant.secondary => p.secondaryContainer,
+  };
+
+  int get fill => solid
+      ? _solid.$1
+      : outline
+      ? 0
+      : raisedLine
+      ? p.popover
+      : !accent
+      ? p.card
+      : switch (style) {
+          ButtonStyleId.ascii => p.card,
+          ButtonStyleId.minimalism => _tint,
+          ButtonStyleId.win95 => p.card,
+          ButtonStyleId.neon => Skin.over(_tint, p.card),
+          ButtonStyleId.shadcn => _tint,
+          ButtonStyleId.neucomic => _paper,
+          ButtonStyleId.neubrutalism => p.card,
+          ButtonStyleId.knowledgeBase => p.card,
+          ButtonStyleId.arcane => _tint,
+          ButtonStyleId.studio => _paper,
         };
 
-  Widget get glyph {
-    if (classic &&
-        alert.icon == null &&
-        (alert.color == ColorVariant.success ||
-            alert.color == ColorVariant.info)) {
-      return alert.color == ColorVariant.success ? _success : _info;
-    }
-    return alert.mark!.sized(
-      simple
-          ? IconSize.sm
-          : bold
-          ? IconSize.md
-          : IconSize.xl,
-    );
+  int get border => switch (style) {
+    ButtonStyleId.ascii => solid ? _solid.$2 : tone,
+    ButtonStyleId.minimalism => tone,
+    ButtonStyleId.win95 => tone,
+    ButtonStyleId.neon => _plain ? p.controlLine : tone,
+    ButtonStyleId.shadcn =>
+      _plain
+          ? p.border
+          : accent
+          ? PaletteGenerator.blendColors(tone, p.background, .35)
+          : tone,
+    ButtonStyleId.neucomic => outlineInk,
+    ButtonStyleId.neubrutalism => solid ? keyInk(fill) : outlineInk,
+    ButtonStyleId.knowledgeBase => _plain ? p.border : tone,
+    ButtonStyleId.arcane => _plain ? outlineInk : tone,
+    ButtonStyleId.studio => _plain ? outlineInk : tone,
+  };
+  bool get _plain => alert.variant == AlertStyle.subtle;
+
+  /// The tone runs above and below the message. Only an outlined alert closes
+  /// its sides.
+  bool get ruled => minimal && !outline && !solid;
+
+  double get stroke => switch (style) {
+    ButtonStyleId.ascii => 0,
+    ButtonStyleId.minimalism => accent ? 2 : 1,
+    ButtonStyleId.win95 => outline ? 1 : 0,
+    ButtonStyleId.neon => 1,
+    ButtonStyleId.shadcn => 1,
+    ButtonStyleId.neucomic => 3,
+    ButtonStyleId.neubrutalism => 3,
+    ButtonStyleId.knowledgeBase => 1,
+    ButtonStyleId.arcane => math.max(1, theme.borderWidth),
+    ButtonStyleId.studio => math.max(1, theme.borderWidth),
+  };
+
+  /// Width of the column a marginal note keeps for its mark.
+  double get margin => book ? 44 : 0;
+  int get marginFill => solid || outline ? 0 : Skin.over(_tint, p.card);
+  int get marginRule =>
+      solid ? PaletteGenerator.blendColors(_solid.$2, _solid.$1, .45) : border;
+
+  double get shadow => brutal && !outline ? 5 : 0;
+
+  double get radius => switch (style) {
+    ButtonStyleId.ascii => 0,
+    ButtonStyleId.minimalism => 0,
+    ButtonStyleId.win95 => 0,
+    ButtonStyleId.neon => 4,
+    ButtonStyleId.shadcn => cornerMd,
+    ButtonStyleId.neucomic => 0,
+    ButtonStyleId.neubrutalism => 0,
+    ButtonStyleId.knowledgeBase => 0,
+    ButtonStyleId.arcane => cornerMd,
+    ButtonStyleId.studio => cornerMd,
+  };
+
+  int get titleInk => solid
+      ? _solid.$2
+      : switch (style) {
+          ButtonStyleId.ascii => Skin.legible(p, tone, fill),
+          ButtonStyleId.minimalism => p.cardForeground,
+          ButtonStyleId.win95 => p.foreground,
+          ButtonStyleId.neon => p.foreground,
+          ButtonStyleId.shadcn => p.cardForeground,
+          ButtonStyleId.neucomic => p.foreground,
+          ButtonStyleId.neubrutalism => p.foreground,
+          ButtonStyleId.knowledgeBase => p.cardForeground,
+          ButtonStyleId.arcane => p.cardForeground,
+          ButtonStyleId.studio => p.cardForeground,
+        };
+
+  int get bodyInk => solid
+      ? _solid.$2
+      : switch (style) {
+          ButtonStyleId.ascii => p.foreground,
+          ButtonStyleId.minimalism => Skin.legible(p, p.mutedForeground, fill),
+          ButtonStyleId.win95 => p.foreground,
+          ButtonStyleId.neon =>
+            alert.title == null
+                ? p.foreground
+                : Skin.legible(p, p.mutedForeground, fill),
+          ButtonStyleId.shadcn =>
+            raisedLine && alert.title == null
+                ? p.popoverForeground
+                : Skin.legible(p, p.mutedForeground, fill),
+          ButtonStyleId.neucomic => p.foreground,
+          ButtonStyleId.neubrutalism => p.foreground,
+          ButtonStyleId.knowledgeBase => p.cardForeground,
+          ButtonStyleId.arcane => Skin.legible(p, p.mutedForeground, fill),
+          ButtonStyleId.studio =>
+            alert.title == null
+                ? p.cardForeground
+                : Skin.legible(p, p.mutedForeground, fill),
+        };
+
+  /// Fill of the burst or tile behind the glyph in the print families.
+  int get markFill => solid ? p.card : tone;
+  int get markInk {
+    if (bold) return Skin.readable(0xff171717, markFill);
+    if (solid) return _solid.$2;
+    return neon ? Skin.legible(p, tone, fill) : tone;
   }
 
-  static final _success = _classicMark(true);
-  static final _info = _classicMark(false);
+  /// Shadcn and Studio line the actions up with the text beside the glyph.
+  double get actionInset =>
+      (shadcn || studio) && alert.mark != null ? markSize + gap : 0;
+  String get font => fonts.sans;
+  String get titleFont => bold ? fonts.controlOrSans : font;
 
-  // Win95 message glyphs use a stepped 16-unit disk at double scale.
-  static Widget _classicMark(bool success) {
-    Widget rect(double x, double y, double width, double height, int color) =>
-        Positioned(
-          left: x * 2,
-          top: y * 2,
-          width: width * 2,
-          height: height * 2,
-          child: Container(
-            width: double.infinity,
-            height: double.infinity,
-            color: Color(color),
-          ),
-        );
-    Iterable<Widget> disk(int color, double inset) sync* {
-      final scale = (16 - inset * 2) / 16;
-      // Snap each edge in the glyph's own 32px grid, before the alert is
-      // placed at a fractional page offset. The source SVG uses crispEdges.
-      double edge(int n) => ((n * scale + inset) * 2).round() / 2;
-      for (final (x, y) in const [(0, 5), (1, 3), (2, 2), (3, 1), (5, 0)]) {
-        yield rect(
-          edge(x),
-          edge(y),
-          edge(16 - x) - edge(x),
-          edge(16 - y) - edge(y),
-          color,
-        );
-      }
+  String? get symbol {
+    if (alert.icon != null || !ascii && !comic) return null;
+    if (ascii) {
+      return switch (alert.color) {
+        ColorVariant.success => '[√]',
+        ColorVariant.destructive => '[×]',
+        ColorVariant.warning => '[!]',
+        _ => '[i]',
+      };
     }
+    return switch (alert.color) {
+      ColorVariant.success => '✓',
+      ColorVariant.destructive => 'X',
+      ColorVariant.warning => '!',
+      _ => 'ℹ\uFE0E',
+    };
+  }
 
-    const white = 0xffffffff;
-    // Fill the original Win95 check path at the center of each pixel row.
-    // Both edges of each stroke stay aligned at the join, even on HiDPI.
-    Iterable<Widget> check() sync* {
-      const points = [(2, 8), (4, 6), (7, 9), (12, 3), (14, 5), (7, 13)];
-      for (var row = 6; row < 26; row++) {
-        final y = (row + .5) / 2;
-        final intersections = <int>[];
-        for (var i = 0; i < points.length; i++) {
-          final (x1, y1) = points[i];
-          final (x2, y2) = points[(i + 1) % points.length];
-          if ((y1 > y) == (y2 > y)) continue;
-          final x = x1 + (x2 - x1) * (y - y1) / (y2 - y1);
-          intersections.add((2 * x).round());
-        }
-        intersections.sort();
-        for (var i = 0; i < intersections.length; i += 2) {
-          final left = intersections[i], right = intersections[i + 1];
-          yield rect(left / 2, row / 2, (right - left) / 2, .5, white);
-        }
-      }
-    }
-
-    return SizedBox(
-      width: 32,
-      height: 32,
-      child: Stack(
-        children: [
-          ...disk(0xff101010, 0),
-          ...disk(success ? 0xff008040 : 0xff1242ba, 1),
-          if (success)
-            ...check()
-          else ...[
-            rect(7, 3, 2, 2, white),
-            rect(6, 6, 3, 1, white),
-            rect(7, 7, 2, 5, white),
-            rect(6, 12, 4, 1, white),
-          ],
-        ],
-      ),
+  Widget get glyph {
+    return alert.mark!.sized(
+      simple || book || ascii || studio
+          ? IconSize.sm
+          : bold || neon || arcane
+          ? IconSize.md
+          : IconSize.xl,
     );
   }
 }

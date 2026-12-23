@@ -1,7 +1,13 @@
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/menu_face.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
+import 'package:arcane_ui/src/ascii_panel.dart';
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/menu.dart';
+import 'package:arcane_ui/src/running_head.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/screens.dart';
 import 'package:arcane_ui/src/widgets.dart';
@@ -109,13 +115,6 @@ class ArcaneMenubar extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final id = context.theme.controls?.buttonStyle;
-    final palette = context.theme.colors.roles;
-    final classic = id == ButtonStyleId.win95,
-        ascii = id == ButtonStyleId.ascii,
-        neon = id == ButtonStyleId.neon;
-    final modern = id == ButtonStyleId.shadcn || id == ButtonStyleId.minimalism;
-    final brutal = id == ButtonStyleId.neubrutalism;
     final items = [
       for (final (index, menu) in menus.indexed)
         ArcaneDropdownMenu(
@@ -133,62 +132,89 @@ class ArcaneMenubar extends StatelessWidget {
           items: menu.items,
         ),
     ];
-    if (neon) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final item in items)
-            Container(
-              constraints: const BoxConstraints(minHeight: 25.6),
-              child: item,
-            ),
-        ],
-      );
+    final theme = context.theme;
+    if (!Skin.covers(theme)) {
+      return Wrap(spacing: 4, runSpacing: 4, children: items);
     }
+    final skin = Skin(theme);
+    final palette = skin.palette;
     final group = Wrap(
-      spacing: classic
+      spacing: skin.classic
           ? 0
-          : ascii
+          : skin.ascii
           ? 5.78
           : 4,
       runSpacing: 4,
       children: items,
     );
-    if (id == null || palette == null || ascii) return group;
-    if (classic) {
-      // The command bar uses the thin raised edge, unlike the pop-up panel.
-      return Container(
-        color: Color(palette.isDark ? 0xff1c1c1c : 0xff808080),
-        padding: const EdgeInsets.only(right: 1, bottom: 1),
-        child: Container(
-          color: Color(palette.isDark ? 0xff8e8e8e : 0xffffffff),
-          padding: const EdgeInsets.only(left: 1, top: 1),
-          child: Container(color: Color(palette.card), child: group),
-        ),
+    if (skin.ascii) return AsciiBar(child: group);
+    if (skin.book) {
+      return RunningHead(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: group,
       );
     }
+    if (skin.classic) {
+      return beveled(palette, Bevel.band, child: group);
+    }
+    if (skin.brutal) {
+      final Color ink = Color(skin.outlineInk);
+      return Wrap(
+        children: [
+          Container(
+            decoration: BoxDecoration(
+              color: Color(palette.card),
+              border: Border.all(color: ink, width: 3),
+              boxShadow: [BoxShadow(color: ink, offsetX: 5, offsetY: 5)],
+            ),
+            child: Wrap(
+              children: [
+                for (final (index, item) in items.indexed) ...[
+                  if (index > 0)
+                    Container(
+                      width: 3,
+                      height: MenuFace(theme).height,
+                      color: ink,
+                    ),
+                  item,
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    if (skin.comic) {
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: ComicDecoration.panel(skin.inks),
+        child: group,
+      );
+    }
+    final int? fill = switch (skin.style) {
+      ButtonStyleId.neon || ButtonStyleId.studio => palette.card,
+      ButtonStyleId.shadcn => palette.background,
+      ButtonStyleId.arcane => palette.muted,
+      _ => null,
+    };
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 4,
-        vertical: modern || brutal ? 3 : 4,
-      ),
+      padding: skin.minimal
+          ? EdgeInsets.zero
+          : const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
       decoration: BoxDecoration(
-        color: modern ? Color(palette.background) : null,
-        borderRadius: id == ButtonStyleId.shadcn ? Radius.md : Radius.none,
-        boxShadow: id == ButtonStyleId.shadcn
+        color: fill == null ? null : Color(fill),
+        borderRadius: skin.minimal ? Radius.none : Radius.md,
+        boxShadow: skin.shadcn
             ? const [
                 BoxShadow(color: Color(0x0d000000), offsetY: 1, blurRadius: 2),
               ]
             : null,
-        border: brutal
-            ? Border.all(
-                color: Color(palette.isDark ? 0xff080808 : 0xff000000),
-                width: 2,
+        border: skin.minimal
+            ? Border.ruled(
+                color: Color(palette.foreground),
+                foot: Color(palette.input),
               )
-            : modern
-            ? Border.all(color: Color(palette.border))
-            : null,
+            : Border.all(color: Color(skin.outlineInk)),
       ),
       child: group,
     );

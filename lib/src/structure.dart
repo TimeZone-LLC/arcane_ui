@@ -1,5 +1,13 @@
+import 'dart:math' as math;
+
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/neon_face.dart';
+import 'package:arcane_ui/src/ascii_panel.dart';
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
@@ -68,13 +76,14 @@ class ArcaneSkeleton extends Widget {
       };
   double? get fixedWidth => circle ? extent : width;
   double radius(ArcaneTheme theme) {
-    final style = theme.controls?.buttonStyle;
+    final style = theme.controls.buttonStyle;
     if (style == ButtonStyleId.ascii || style == ButtonStyleId.win95) return 0;
     if (circle) return extent / 2;
     return switch (style) {
+      ButtonStyleId.neon => 4.0,
       ButtonStyleId.shadcn => 6.0,
-      ButtonStyleId.neucomic => 3.0,
-      null => theme.radius,
+      ButtonStyleId.neucomic => 2.0,
+      ButtonStyleId.arcane || ButtonStyleId.studio => theme.corners.xs,
       _ => 0.0,
     }.clamp(0, extent / 2);
   }
@@ -85,10 +94,10 @@ class ArcaneSkeleton extends Widget {
     ArcaneTheme theme,
   ) {
     if (!animate || theme.reducedMotion) return null;
-    return switch (theme.controls?.buttonStyle) {
-      ButtonStyleId.neon ||
+    return switch (theme.controls.buttonStyle) {
       ButtonStyleId.win95 ||
-      ButtonStyleId.neucomic => null,
+      ButtonStyleId.neucomic ||
+      ButtonStyleId.studio => null,
       ButtonStyleId.neubrutalism => (
         start: .55,
         end: .85,
@@ -102,28 +111,37 @@ class ArcaneSkeleton extends Widget {
         steps: 0,
       ),
       ButtonStyleId.ascii => (start: .4, end: 1.0, milliseconds: 950, steps: 4),
+      ButtonStyleId.knowledgeBase => (
+        start: 1.0,
+        end: .6,
+        milliseconds: 1400,
+        steps: 0,
+      ),
       _ => (start: 1.0, end: .5, milliseconds: 1000, steps: 0),
     };
   }
 
   double restingOpacity(ArcaneTheme theme) =>
-      theme.controls?.buttonStyle == ButtonStyleId.neubrutalism
+      theme.controls.buttonStyle == ButtonStyleId.neubrutalism
       ? (animate ? .7 : .55)
       : 1;
 
   int surface(ArcaneTheme theme) {
     final palette = theme.colors.roles;
     if (palette == null) return fill(theme.colors);
-    return switch (theme.controls?.buttonStyle) {
+    return switch (theme.controls.buttonStyle) {
       ButtonStyleId.ascii => _asciiRule(theme.colors),
-      ButtonStyleId.neon => 0x00000000,
-      ButtonStyleId.neucomic => PaletteGenerator.blendColors(
-        palette.foreground,
+      ButtonStyleId.neon => PaletteGenerator.blendColors(
+        palette.ring,
         palette.card,
-        .12,
+        palette.isDark ? .18 : .3,
       ),
+      ButtonStyleId.neucomic => palette.muted,
       ButtonStyleId.neubrutalism => palette.card,
-      ButtonStyleId.minimalism || ButtonStyleId.shadcn => palette.accent,
+      ButtonStyleId.minimalism => palette.accentHover,
+      ButtonStyleId.shadcn || ButtonStyleId.studio => palette.secondary,
+      ButtonStyleId.knowledgeBase => palette.muted,
+      ButtonStyleId.arcane => palette.accent,
       _ => fill(theme.colors),
     };
   }
@@ -177,13 +195,16 @@ class ArcaneSkeletonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
-    final style = theme.controls?.buttonStyle;
+    final style = theme.controls.buttonStyle;
     final palette = theme.colors.roles;
-    const padding = EdgeInsets.all(24);
+    final double room = style == ButtonStyleId.studio
+        ? Skin(theme).denseInset
+        : 24;
+    final EdgeInsets padding = EdgeInsets.all(room);
     final body = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 24,
+      spacing: room,
       children: [
         if (showAvatar)
           Row(
@@ -211,18 +232,32 @@ class ArcaneSkeletonCard extends StatelessWidget {
         if (lines > 0) _lines(lines, 16, .8, animate),
       ],
     );
-    if (style == null || palette == null) {
+    if (palette == null) {
       return Card(padding: padding, child: body);
     }
+    if (style == ButtonStyleId.neucomic) {
+      return Container(
+        padding: padding,
+        decoration: ComicDecoration.panel(ComicPrint(palette)),
+        child: body,
+      );
+    }
+    if (style == ButtonStyleId.ascii) return asciiPanel(theme, body);
+    if (style == ButtonStyleId.win95) {
+      return beveled(palette, Bevel.raised, padding: padding, child: body);
+    }
     // These placeholders use a flat surface even in elevated card themes.
-    final comic = style == ButtonStyleId.neucomic;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: comic ? null : Color(palette.card),
-        border: comic ? null : Border.all(color: Color(palette.border)),
+        color: Color(palette.card),
+        border: Skin(theme).panelBorder(palette.border),
         borderRadius: switch (style) {
-          ButtonStyleId.shadcn || ButtonStyleId.neon => Radius.md,
+          ButtonStyleId.arcane ||
+          ButtonStyleId.shadcn ||
+          ButtonStyleId.studio ||
+          ButtonStyleId.neon ||
+          ButtonStyleId.knowledgeBase => Radius.md,
           _ => Radius.none,
         },
       ),
@@ -357,44 +392,128 @@ class ArcaneSeparator extends Widget {
     return vertical ? 'Vertical separator' : icon?.description ?? 'Separator';
   }
 
+  /// Side of the lozenge a printed rule carries at its centre, or 0 for none.
+  double ornament(ArcaneTheme theme) =>
+      theme.controls.buttonStyle != ButtonStyleId.knowledgeBase ||
+          vertical ||
+          dashed ||
+          variant == SeparatorVariant.subtle ||
+          icon != null ||
+          (caption?.isNotEmpty ?? false)
+      ? 0
+      : variant == SeparatorVariant.bold
+      ? 7
+      : 5;
+
   TextStyle? labelStyle(ArcaneTheme theme) {
-    final id = theme.controls?.buttonStyle;
-    if (id == null || caption == null) return null;
-    final bold =
-        id == ButtonStyleId.neucomic || id == ButtonStyleId.neubrutalism;
-    final ascii = id == ButtonStyleId.ascii;
+    if (caption == null) return null;
+    final ButtonStyleId id = theme.controls.buttonStyle;
+    final bool comic = id == ButtonStyleId.neucomic;
+    final bool brutal = id == ButtonStyleId.neubrutalism;
+    final bool minimal = id == ButtonStyleId.minimalism;
+    final bool book = id == ButtonStyleId.knowledgeBase;
     return TextStyle(
-      fontSize: ascii
-          ? 16
-          : bold
-          ? 12
-          : 14,
-      fontFamily: id == ButtonStyleId.neubrutalism
-          ? theme.fonts?.headingOrSans
-          : theme.font,
-      height: id == ButtonStyleId.neucomic
-          ? 1.5
-          : id == ButtonStyleId.neubrutalism
-          ? 1.7
-          : 1.6,
-      color: Color(ascii ? _asciiRule(theme.colors) : theme.colors.muted),
-      fontWeight: bold ? FontWeight.w500 : FontWeight.normal,
-      letterSpacing: bold ? .96 : 0,
+      fontSize: switch (id) {
+        ButtonStyleId.ascii => 16,
+        ButtonStyleId.minimalism => 12,
+        ButtonStyleId.neucomic => 15,
+        ButtonStyleId.knowledgeBase => 16,
+        ButtonStyleId.arcane ||
+        ButtonStyleId.studio => theme.controls.fontSize - 1,
+        _ => 14,
+      },
+      fontFamily: minimal || brutal || comic
+          ? theme.typefaces.controlOrSans
+          : theme.typefaces.sans,
+      height: switch (id) {
+        ButtonStyleId.neucomic => 1.5,
+        ButtonStyleId.neubrutalism => 1.4,
+        _ => 1.6,
+      },
+      color: Color(comic || brutal ? theme.colors.ink : theme.colors.muted),
+      fontWeight: comic || brutal ? FontWeight.bold : FontWeight.normal,
+      smallCaps: book ? true : null,
+      letterSpacing: book ? .6 : 0,
     );
   }
 
+  bool _heavy(ArcaneTheme theme) =>
+      color == null &&
+      variant != SeparatorVariant.subtle &&
+      switch (theme.controls.buttonStyle) {
+        ButtonStyleId.neucomic => caption != null,
+        ButtonStyleId.neubrutalism => true,
+        _ => false,
+      };
+
+  /// Rules in the print families are as heavy as their frames. NeuComic keeps
+  /// that for the captioned ones.
   int ruleColor(ArcaneTheme theme) {
+    final ThemePalette? roles = theme.colors.roles;
+    if (color == null && roles != null) {
+      switch (theme.controls.buttonStyle) {
+        case ButtonStyleId.minimalism:
+          return switch (variant) {
+            SeparatorVariant.standard => roles.input,
+            SeparatorVariant.subtle => roles.border,
+            SeparatorVariant.bold => roles.foreground,
+          };
+        case ButtonStyleId.neon:
+          return switch (variant) {
+            SeparatorVariant.subtle => roles.border & 0xffffff | 0x99000000,
+            SeparatorVariant.standard => roles.border,
+            SeparatorVariant.bold => roles.controlLine,
+          };
+        case ButtonStyleId.shadcn:
+          return switch (variant) {
+            SeparatorVariant.standard => roles.border,
+            SeparatorVariant.subtle => PaletteGenerator.blendColors(
+              roles.border,
+              roles.background,
+              .6,
+            ),
+            SeparatorVariant.bold => roles.input,
+          };
+        case ButtonStyleId.studio:
+          return variant == SeparatorVariant.bold ? roles.input : roles.border;
+        default:
+      }
+    }
     if (color != null || variant == SeparatorVariant.subtle) {
       return stroke(theme.colors);
     }
-    if (theme.controls?.buttonStyle == ButtonStyleId.ascii) {
+    if (theme.controls.buttonStyle == ButtonStyleId.ascii) {
       return _asciiRule(theme.colors);
     }
-    if (theme.controls != null && caption != null) {
+    if (_heavy(theme)) {
+      return theme.colors.roles?.foreground ?? theme.colors.ink;
+    }
+    if (ComicPrint.of(theme) case final ComicPrint print) return print.rule;
+    if (caption != null || theme.controls.buttonStyle == ButtonStyleId.arcane) {
       return theme.colors.roles?.border ?? stroke(theme.colors);
     }
     return stroke(theme.colors);
   }
+
+  double ruleWidth(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+    ButtonStyleId.neubrutalism => switch (variant) {
+      SeparatorVariant.subtle => 1,
+      SeparatorVariant.standard => 3,
+      SeparatorVariant.bold => 6,
+    },
+    ButtonStyleId.neucomic when _heavy(theme) => math.max(thickness, 2),
+    ButtonStyleId.ascii when !dashed => thickness * 1.5,
+    _ => thickness,
+  };
+
+  /// Room between the caption or the icon and the line on either side.
+  double labelGap(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+    _ when caption == null => 8,
+    ButtonStyleId.ascii => 16 * Skin.cellWidth,
+    ButtonStyleId.win95 => 6,
+    ButtonStyleId.studio => 8,
+    _ => 16,
+  };
 
   int stroke(Palette colors) {
     if (color != null) return color!.value;

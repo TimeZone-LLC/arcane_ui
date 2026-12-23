@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:arcane_ui/arcane_ui.dart';
@@ -14,7 +15,8 @@ void main() {
     expect(avatar.fallbackFontSize, AvatarSize.medium.fontSize);
     expect(avatar.semantics, 'Emi, Online');
     expect(avatar.radius(ArcaneTheme.shadcn), lessThan(avatar.diameter / 2));
-    expect(const ArcaneAvatar.square().radius(ArcaneTheme.shadcn), 0);
+    expect(const ArcaneAvatar.square().radius(ArcaneTheme.shadcn), 4);
+    expect(const ArcaneAvatar.square().radius(ArcaneTheme.neubrutalism), 0);
     expect(const ArcaneAvatar.circle().radius(ArcaneTheme.shadcn), 16);
     expect(const ArcaneAvatar(initials: '   ').fallback, '?');
     expect(const ArcaneAvatar(initials: '+123').fallback, '+123');
@@ -62,11 +64,12 @@ void main() {
         ArcaneAvatar(initials: 'EF'),
       ],
     );
-    for (final (style, dark, outset) in [
-      (ButtonStyleId.neubrutalism, false, 2),
-      (ButtonStyleId.neubrutalism, true, 1),
-      (ButtonStyleId.neucomic, false, 1),
-      (ButtonStyleId.shadcn, false, 0),
+    for (final (style, dark, outset, share, ring) in [
+      (ButtonStyleId.neubrutalism, false, 2, .125, 0),
+      (ButtonStyleId.neubrutalism, true, 2, .125, 0),
+      (ButtonStyleId.neucomic, false, 1, .25, 0),
+      (ButtonStyleId.minimalism, false, 0, .125, 0),
+      (ButtonStyleId.shadcn, false, 0, .25, 2),
     ]) {
       final theme = ArcaneTheme(
         style.name,
@@ -85,8 +88,24 @@ void main() {
       expect(viewport.direction, ScrollDirection.horizontal);
       final size = group.avatars.first.diameterFor(theme);
       final stack = viewport.child as SizedBox;
-      expect(stack.width, size * 3 - 2 * group.overlap);
+      expect(
+        stack.width,
+        size * 3 - 2 * min(group.overlap, size * share - ring),
+      );
       expect(stack.height, size);
+    }
+  });
+
+  test('every preset grows its portraits and initials with the size', () {
+    for (final theme in ArcaneTheme.presets) {
+      final faces = [
+        for (final size in AvatarSize.values)
+          AvatarFace(ArcaneAvatar(initials: 'MC', size: size), theme),
+      ];
+      for (int i = 1; i < faces.length; i++) {
+        expect(faces[i].diameter, greaterThan(faces[i - 1].diameter));
+        expect(faces[i].fontSize, greaterThanOrEqualTo(faces[i - 1].fontSize));
+      }
     }
   });
 

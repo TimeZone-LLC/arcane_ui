@@ -1,18 +1,51 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:thumbhash/thumbhash.dart' as thumbhash;
 import 'package:characters/characters.dart';
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/card_face.dart';
 import 'package:arcane_ui/src/avatar.dart';
+import 'package:arcane_ui/src/bevel.dart';
+import 'package:arcane_ui/src/check_list.dart'
+    show ArcaneCheckItem, ArcaneFeatureRow;
 import 'package:arcane_ui/src/components.dart';
+import 'package:arcane_ui/src/feedback.dart' show Badge;
 import 'package:arcane_ui/src/glyph.dart';
+import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/navigation.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/sidebar.dart';
 import 'package:arcane_ui/src/structure.dart';
 import 'package:arcane_ui/src/tables.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
+
+/// Whether marks have to come from the mono face, which has no `✓` or `★`.
+bool _terminal(BuildContext context) =>
+    context.theme.controls.buttonStyle == ButtonStyleId.ascii;
+
+/// Shadcn and Studio set a semibold title over small muted copy.
+bool _panel(BuildContext context) =>
+    switch (context.theme.controls.buttonStyle) {
+      ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+      _ => false,
+    };
+
+/// Room around the parts of a card that is ruled from edge to edge.
+EdgeInsets _room(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+  ButtonStyleId.shadcn => const EdgeInsets.symmetric(
+    horizontal: 24,
+    vertical: 16,
+  ),
+  ButtonStyleId.studio => EdgeInsets.symmetric(
+    horizontal: Skin(theme).denseInset,
+    vertical: theme.gap,
+  ),
+  _ => const EdgeInsets.all(16),
+};
 
 class ArcaneStructuredCard extends StatelessWidget {
   final Widget? header, footer;
@@ -34,29 +67,54 @@ class ArcaneStructuredCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => Card(
-    border: border,
-    borderRadius: borderRadius,
-    onTap: onTap,
-    padding: EdgeInsets.zero,
-    child: Collection(
-      gap: 0,
-      children: [
-        if (header != null) ...[
-          Padding(padding: const EdgeInsets.all(16), child: header!),
-          const ArcaneSeparator(),
+  Widget build(BuildContext context) {
+    final Widget rule = switch (context.theme.controls.buttonStyle) {
+      // The groove stops short of the two pixel edges of a Win95 panel.
+      ButtonStyleId.win95 => const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 2),
+        child: CardRule(),
+      ),
+      ButtonStyleId.knowledgeBase => const CardRule.subtle(),
+      _ => const CardRule(),
+    };
+    final bool panel = _panel(context);
+    final EdgeInsets inset = _room(context.theme);
+    return Card(
+      border: border,
+      borderRadius: borderRadius,
+      onTap: onTap,
+      padding: EdgeInsets.zero,
+      child: Collection(
+        gap: 0,
+        children: [
+          if (header != null) ...[
+            Padding(padding: inset, child: header!),
+            rule,
+          ],
+          Padding(padding: padding ?? inset, child: body),
+          if (footer != null) ...[
+            rule,
+            Padding(
+              padding: panel
+                  ? inset
+                  : const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              // A lone button keeps the width of its label.
+              child: footer is Button
+                  ? Wrap(children: <Widget>[footer!])
+                  : footer!,
+            ),
+          ],
         ],
-        Padding(padding: padding ?? const EdgeInsets.all(16), child: body),
-        if (footer != null) ...[
-          const ArcaneSeparator(),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: footer!,
-          ),
-        ],
-      ],
-    ),
-  );
+      ),
+    );
+  }
+}
+
+/// A rule from edge to edge of a [Card] without padding. Under a drawn frame
+/// it runs on to meet the sides.
+class CardRule extends ArcaneSeparator {
+  const CardRule({super.key});
+  const CardRule.subtle({super.key}) : super.subtle();
 }
 
 /// Image fitting modes in Arcane Jaspr declaration order.
@@ -136,24 +194,55 @@ class ArcaneImageCard extends StatelessWidget {
        );
 
   @override
-  Widget build(BuildContext context) => Card(
-    borderRadius: borderRadius,
-    onTap: onTap,
-    child: Collection(
-      gap: 8,
-      children: [
-        CardImage(
-          imageUrl: imageUrl,
-          alt: alt ?? '',
-          height: height ?? 180,
-          fit: fit,
+  Widget build(BuildContext context) {
+    final CardImage image = CardImage(
+      imageUrl: imageUrl,
+      alt: alt ?? '',
+      height: height ?? 180,
+      fit: fit,
+    );
+    if (_panel(context)) {
+      return Card(
+        borderRadius: borderRadius,
+        onTap: onTap,
+        padding: EdgeInsets.zero,
+        clipContent: true,
+        child: Collection(
+          gap: 0,
+          children: <Widget>[
+            image,
+            if (title != null || subtitle != null || overlay != null)
+              Padding(
+                padding: _room(context.theme),
+                child: Collection(
+                  gap: 4,
+                  children: <Widget>[
+                    if (title case final String title)
+                      Text(title, weight: FontWeight.w600),
+                    if (subtitle case final String subtitle)
+                      Text(subtitle, size: FontSize.sm, muted: true),
+                    ?overlay,
+                  ],
+                ),
+              ),
+          ],
         ),
-        if (title != null) Text(title!, weight: FontWeight.bold),
-        if (subtitle != null) Text(subtitle!, muted: true),
-        ?overlay,
-      ],
-    ),
-  );
+      );
+    }
+    return Card(
+      borderRadius: borderRadius,
+      onTap: onTap,
+      child: Collection(
+        gap: 8,
+        children: [
+          image,
+          if (title != null) Text(title!, weight: FontWeight.bold),
+          if (subtitle != null) Text(subtitle!, muted: true),
+          ?overlay,
+        ],
+      ),
+    );
+  }
 }
 
 class FeatureCard extends StatelessWidget {
@@ -203,23 +292,37 @@ class FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.theme;
+    final mark = icon == null ? null : cardMark(theme, icon!);
+    final bool panel = _panel(context);
+    final FontWeight strong = panel ? FontWeight.w600 : FontWeight.bold;
     final detail = Collection(
-      gap: 8,
+      gap: panel ? 6 : 8,
       children: [
-        if (!horizontal) ?icon,
+        if (!horizontal && mark != null)
+          panel
+              ? Padding(padding: const EdgeInsets.only(bottom: 6), child: mark)
+              : Row(children: [mark]),
         Text(
           title,
-          size: FontSize.lg,
-          weight: FontWeight.bold,
+          size: panel ? FontSize.base : FontSize.lg,
+          weight: strong,
           selectable: false,
         ),
         if (description.isNotEmpty)
-          Text(description, muted: true, selectable: false),
+          Text(
+            description,
+            size: panel ? FontSize.sm : null,
+            muted: true,
+            selectable: false,
+          ),
         if (showCta)
           Text(
             ctaText ?? (isExternal ? 'View Docs' : 'Learn More'),
+            size: panel ? FontSize.sm : null,
             color: TextColor.accent,
-            weight: FontWeight.bold,
+            weight: strong,
+            decoration: Skin.slabs(theme) ? TextDecoration.underline : null,
             selectable: false,
           ),
       ],
@@ -228,19 +331,24 @@ class FeatureCard extends StatelessWidget {
       href: href,
       onTap: href == null ? onTap : null,
       isExternal: isExternal,
-      borderColor: accentColor,
-      child: horizontal && icon != null
-          ? Row(
+      borderColor: _accentEdge(theme, accentColor),
+      child: horizontal && mark != null
+          ? MarkRow(
               spacing: 12,
-              children: [
-                icon!,
-                Expanded(child: detail),
-              ],
+              crossAxisAlignment: panel
+                  ? CrossAxisAlignment.start
+                  : CrossAxisAlignment.center,
+              mark: mark,
+              words: detail,
             )
           : detail,
     );
   }
 }
+
+/// The frames of Neubrutalism are all the same ink.
+Color? _accentEdge(ArcaneTheme theme, Color? accent) =>
+    Skin.slabs(theme) ? null : accent;
 
 class IconCard extends StatelessWidget {
   final String title;
@@ -305,31 +413,118 @@ class CtaCard extends StatelessWidget {
   }) : assert(height >= 0 && height < double.infinity);
 
   @override
-  Widget build(BuildContext context) => Card(
-    borderColor: accentColor,
-    child: Container(
-      constraints: BoxConstraints(minHeight: height),
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 12,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          ?icon,
-          Text(
-            title,
-            weight: FontWeight.bold,
-            size: FontSize.xl,
-            textAlign: TextAlign.center,
-          ),
-          if (description != null)
-            Text(description!, muted: true, textAlign: TextAlign.center),
-          _cta(context, ctaText, href, onTap, external: isExternal),
-        ],
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool panel = _panel(context);
+    return Card(
+      borderColor: _accentEdge(theme, accentColor),
+      backgroundColor: switch (ComicPrint.of(theme)) {
+        final ComicPrint print => Color(print.palette.muted),
+        null => null,
+      },
+      child: Container(
+        constraints: BoxConstraints(minHeight: height),
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            if (icon != null) cardMark(theme, icon!, burst: true),
+            Text(
+              title,
+              weight: panel ? FontWeight.w600 : FontWeight.bold,
+              size: panel ? FontSize.lg : FontSize.xl,
+              textAlign: TextAlign.center,
+            ),
+            if (description != null)
+              Text(
+                description!,
+                size: panel ? FontSize.sm : null,
+                muted: true,
+                textAlign: TextAlign.center,
+              ),
+            _cta(context, ctaText, href, onTap, external: isExternal),
+          ],
+        ),
       ),
-    ),
+    );
+  }
+}
+
+/// The number a card is about. Win95 sets it in a sunken readout.
+/// A figure with its [unit]. Studio sets both in one line of text, so the unit
+/// stands on the baseline of the figure.
+Widget _measured(
+  ArcaneTheme theme,
+  String value,
+  String? unit, {
+  required FontSize? note,
+  required bool quiet,
+  required double spacing,
+  FontSize size = FontSize.xl2,
+  TextStyle? style,
+}) {
+  if (unit != null && theme.controls.buttonStyle == ButtonStyleId.studio) {
+    return RichText(
+      children: <Widget>[
+        TextSpan(value, size: size, weight: FontWeight.w600),
+        TextSpan(' $unit', size: note, color: quiet ? TextColor.muted : null),
+      ],
+    );
+  }
+  return Wrap(
+    spacing: spacing,
+    crossAxisAlignment: WrapCrossAlignment.end,
+    children: <Widget>[
+      _figure(theme, value, size: size, style: style),
+      if (unit != null) Text(unit, size: note, muted: quiet),
+    ],
   );
 }
+
+Widget _figure(
+  ArcaneTheme theme,
+  String value, {
+  FontSize size = FontSize.xl2,
+  TextStyle? style,
+}) {
+  if (theme.controls.buttonStyle == ButtonStyleId.shadcn) {
+    return Text(
+      value,
+      style: const TextStyle(
+        fontSize: 30,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -.75,
+        height: 1.2,
+      ),
+    );
+  }
+  return Skin.covers(theme) && Skin(theme).classic
+      ? readout(
+          theme.colors.roles!,
+          Text(value, size: FontSize.xl3, lineHeight: LineHeight.none),
+        )
+      : Text(
+          value,
+          size: size,
+          weight: theme.controls.buttonStyle == ButtonStyleId.studio
+              ? FontWeight.w600
+              : FontWeight.bold,
+          style: style,
+        );
+}
+
+/// The icon beside a stat. Win95 raises it on a thin chip.
+Widget _chip(ArcaneTheme theme, ArcaneGlyph icon) =>
+    Skin.covers(theme) && Skin(theme).classic
+    ? beveled(
+        theme.colors.roles!,
+        Bevel.band,
+        padding: const EdgeInsets.all(3),
+        child: icon,
+      )
+    : cardMark(theme, icon, side: 36);
 
 class StatCard extends StatelessWidget {
   final String label, value;
@@ -352,42 +547,62 @@ class StatCard extends StatelessWidget {
   }) : assert(labelLines == null || labelLines > 0);
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Collection(
-      gap: 8,
-      children: [
-        Row(
-          spacing: 8,
-          children: [
-            ?icon,
-            Expanded(
-              child: Text(
-                label,
-                weight: FontWeight.bold,
-                maxLines: labelLines,
-                overflow: labelLines == null ? null : TextOverflow.ellipsis,
-              ),
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final bool panel = _panel(context);
+    final FontSize? small = panel ? FontSize.sm : null;
+    final Text title = Text(
+      label,
+      size: small,
+      weight: panel ? FontWeight.w500 : FontWeight.bold,
+      muted: panel,
+      maxLines: labelLines,
+      overflow: labelLines == null ? null : TextOverflow.ellipsis,
+    );
+    return Card(
+      child: Collection(
+        gap: panel ? 6 : 8,
+        children: [
+          switch (icon) {
+            null => title,
+            final ArcaneGlyph icon when panel => Row(
+              spacing: 8,
+              children: [
+                Expanded(child: title),
+                Icon.catalogue(
+                  ({IconSize size = IconSize.sm}) => icon.sized(size),
+                  size: IconSize.sm,
+                  tint: Color(theme.colors.muted),
+                ),
+              ],
             ),
-          ],
-        ),
-        Wrap(
-          spacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.end,
-          children: [
-            Text(value, size: FontSize.xl2, weight: FontWeight.bold),
-            if (unit != null) Text(unit!),
-          ],
-        ),
-        if (trend != null)
-          Text(
-            '${trendPositive ? "↑" : "↓"} $trend',
-            color: trendPositive ? TextColor.success : TextColor.error,
+            final ArcaneGlyph icon => MarkRow(
+              mark: _chip(theme, icon),
+              words: title,
+            ),
+          },
+          _measured(
+            theme,
+            value,
+            unit,
+            size: Skin.slabs(theme) ? FontSize.xl3 : FontSize.xl2,
+            note: small,
+            quiet: panel,
+            spacing: 6,
           ),
-        if (description != null) Text(description!, muted: true),
-        ?footer,
-      ],
-    ),
-  );
+          if (trend != null)
+            Text(
+              '${trendPositive ? "↑" : "↓"} $trend',
+              size: small,
+              weight: panel ? FontWeight.w500 : null,
+              color: trendPositive ? TextColor.success : TextColor.error,
+            ),
+          if (description != null) Text(description!, size: small, muted: true),
+          ?footer,
+        ],
+      ),
+    );
+  }
 }
 
 class StatCardRow extends StatelessWidget {
@@ -502,31 +717,98 @@ class PricingCard extends StatelessWidget {
         ? tier?.ctaText ?? buttonText
         : buttonText;
     final compact = variant == PricingCardVariant.compact;
+    final ArcaneTheme theme = context.theme;
+    final bool slabs = Skin.slabs(theme);
+    final bool penned =
+        theme.controls.buttonStyle == ButtonStyleId.knowledgeBase;
+    final bool panel = _panel(context);
+    final FontSize? small = panel ? FontSize.sm : null;
+    final bool dense = theme.controls.buttonStyle == ButtonStyleId.studio;
+    // Shadcn marks a feature with an icon instead of a character.
+    Widget line(IconData mark, String feature, {bool excluded = false}) =>
+        MarkRow(
+          room: 4,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mark: Container(
+            width: 16,
+            height: dense ? 18 : 20,
+            alignment: Alignment.center,
+            child: Icon.catalogue(
+              mark,
+              size: IconSize.sm,
+              label: excluded ? 'Excluded' : null,
+              tint: excluded ? Color(theme.colors.muted) : null,
+            ),
+          ),
+          words: Collection(
+            children: <Widget>[
+              Text(
+                feature,
+                size: FontSize.sm,
+                lineHeight: dense ? LineHeight.normal : null,
+                muted: excluded,
+              ),
+            ],
+          ),
+        );
     return Card(
-      padding: compact ? const EdgeInsets.all(12) : null,
+      padding: compact
+          ? EdgeInsets.all(
+              theme.controls.buttonStyle == ButtonStyleId.shadcn ? 16 : 12,
+            )
+          : null,
       child: Collection(
         gap: compact ? 8 : 16,
         children: [
-          ?icon,
+          if (icon != null) Row(children: [cardMark(context.theme, icon!)]),
           if (name != null)
-            Text(name, weight: FontWeight.bold, size: FontSize.lg),
-          if (amount != null && amount.isNotEmpty)
-            Wrap(
-              spacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.end,
-              children: [
-                Text(amount, weight: FontWeight.bold, size: FontSize.xl2),
-                if (interval.isNotEmpty) Text(interval, muted: true),
-              ],
-            ),
-          if (detail != null) Text(detail, muted: true),
-          for (final feature in included) Text('✓ $feature'),
-          for (final feature in excludedFeatures)
             Text(
-              'Excluded: $feature',
-              muted: true,
-              decoration: TextDecoration.lineThrough,
+              name,
+              weight: panel ? FontWeight.w600 : FontWeight.bold,
+              size: panel ? FontSize.base : FontSize.lg,
             ),
+          if (amount != null && amount.isNotEmpty)
+            _measured(
+              theme,
+              amount,
+              interval.isEmpty ? null : interval,
+              style: slabs && !compact
+                  ? const TextStyle(fontSize: 36, height: 1.1)
+                  : null,
+              note: small,
+              quiet: true,
+              spacing: 4,
+            ),
+          if (detail != null) Text(detail, size: small, muted: true),
+          if (panel) ...[
+            if (included.length + excludedFeatures.length > 0)
+              Collection(
+                gap: 8,
+                children: <Widget>[
+                  for (final String feature in included)
+                    line(ArcaneIcon.check, feature),
+                  for (final String feature in excludedFeatures)
+                    line(ArcaneIcon.x, feature, excluded: true),
+                ],
+              ),
+          ] else ...[
+            for (final feature in included)
+              if (slabs)
+                ArcaneFeatureRow(feature: feature)
+              else if (penned)
+                ArcaneCheckItem(text: feature, fontSize: theme.bodySize)
+              else
+                Text('${_terminal(context) ? '√' : '✓'} $feature'),
+            for (final feature in excludedFeatures)
+              if (slabs)
+                ArcaneFeatureRow(feature: feature, included: false)
+              else
+                Text(
+                  'Excluded: $feature',
+                  muted: true,
+                  decoration: TextDecoration.lineThrough,
+                ),
+          ],
           if (specs?.isNotEmpty ?? false)
             KeyValueTable(
               rows: [
@@ -567,6 +849,18 @@ class PricingGrid extends StatelessWidget {
   );
 }
 
+/// One star of a rating. It shows its value by its fill, so themes that put
+/// marks around a quiet label leave them out here.
+class RatingButton extends Button {
+  const RatingButton({
+    required super.semanticLabel,
+    required super.size,
+    required super.pressed,
+    required super.child,
+    required super.onPressed,
+  }) : super.ghost();
+}
+
 class RatingStars extends StatelessWidget {
   final double rating, size;
   final int maxStars;
@@ -586,32 +880,66 @@ class RatingStars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final filled = rating.round().clamp(0, maxStars);
+    final bool panel = _panel(context);
+    final (String on, String off) = _terminal(context)
+        ? ('✦', '✧')
+        : ('★', '☆');
     final label = rating == rating.truncate()
         ? rating.toInt().toString()
         : rating.toString();
+    final bool drawn = ComicPrint.of(context.theme) != null;
+    // Yellow stars would vanish on the yellow face of a pressed button.
+    final bool dense =
+        context.theme.controls.buttonStyle == ButtonStyleId.studio;
+    final TextColor? ink = Skin.slabs(context.theme)
+        ? null
+        : dense
+        ? TextColor.accent
+        : panel
+        ? TextColor.onBackground
+        : TextColor.star;
     if (!interactive) {
+      if (drawn) {
+        return InkStars(
+          filled: filled,
+          count: maxStars,
+          label: '$label out of $maxStars stars',
+          size: size,
+        );
+      }
       return Icon(
-        '★' * filled + '☆' * (maxStars - filled),
+        on * filled + off * (maxStars - filled),
         label: '$label out of $maxStars stars',
         size: size,
-        color: TextColor.star,
+        color: ink,
       );
     }
     return Wrap(
-      spacing: 4,
-      runSpacing: 4,
+      spacing: dense
+          ? 0
+          : panel
+          ? 8
+          : 4,
+      runSpacing: 8,
       children: [
         for (var i = 1; i <= maxStars; i++)
-          Button.ghost(
+          RatingButton(
             semanticLabel: 'Rate $i out of $maxStars',
-            size: ButtonSize.sm,
+            size: panel ? ButtonSize.icon : ButtonSize.sm,
             pressed: i == filled,
-            child: Icon(
-              i <= filled ? '★' : '☆',
-              label: 'Rate $i out of $maxStars',
-              color: TextColor.star,
-              size: size,
-            ),
+            child: drawn
+                ? InkStars(
+                    filled: i <= filled ? 1 : 0,
+                    count: 1,
+                    label: '',
+                    size: size,
+                  )
+                : Icon(
+                    i <= filled ? on : off,
+                    label: 'Rate $i out of $maxStars',
+                    color: ink,
+                    size: dense ? math.min(size, 18) : size,
+                  ),
             onPressed: onRatingChanged == null
                 ? null
                 : () => onRatingChanged!(i),
@@ -643,6 +971,7 @@ class TestimonialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool panel = _panel(context);
     final detail = [?authorTitle, ?authorCompany].join(' · ');
     final words = authorName
         .trim()
@@ -652,38 +981,100 @@ class TestimonialCard extends StatelessWidget {
     final initials = words.length < 2
         ? authorName
         : '${words.first.characters.first}${words.last.characters.first}';
-    return Card(
-      borderColor: showAccentBorder
-          ? accentColor ?? Color(context.theme.colors.accent)
-          : null,
-      child: Collection(
-        gap: 12,
-        children: [
-          if (rating != null)
-            showRatingBadge
-                ? Badge(label: '$rating out of 5 stars')
-                : RatingStars(rating: rating!.toDouble()),
-          Text(showQuotes ? '“$quote”' : quote),
-          Row(
-            spacing: 12,
+    final Widget speaker = Row(
+      spacing: 12,
+      children: [
+        ArcaneAvatar(
+          imageUrl: avatarUrl,
+          label: authorName,
+          initials: initials,
+        ),
+        Expanded(
+          child: Collection(
+            gap: panel ? 0 : 4,
             children: [
-              ArcaneAvatar(
-                imageUrl: avatarUrl,
-                label: authorName,
-                initials: initials,
+              Text(
+                authorName,
+                size: panel ? FontSize.sm : null,
+                weight: panel ? FontWeight.w500 : FontWeight.bold,
               ),
-              Expanded(
-                child: Collection(
-                  gap: 4,
-                  children: [
-                    Text(authorName, weight: FontWeight.bold),
-                    if (detail.isNotEmpty) Text(detail, muted: true),
-                  ],
-                ),
-              ),
+              if (detail.isNotEmpty)
+                Text(detail, size: panel ? FontSize.sm : null, muted: true),
             ],
           ),
+        ),
+      ],
+    );
+    final Widget? stars = rating == null
+        ? null
+        : showRatingBadge
+        ? Badge(label: '$rating out of 5 stars')
+        : RatingStars(rating: rating!.toDouble());
+    final Color? edge = showAccentBorder
+        ? accentColor ?? Color(context.theme.colors.accent)
+        : null;
+    if (ComicPrint.of(context.theme) case final ComicPrint print) {
+      return Collection(
+        gap: 6,
+        children: [
+          ComicBalloon(
+            print: print,
+            line: edge?.value,
+            child: Collection(
+              gap: 12,
+              children: [
+                ?stars,
+                Row(
+                  spacing: 14,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showQuotes)
+                      Stack(
+                        // The mark is taller than a single line of words.
+                        clipOverflow: false,
+                        children: [
+                          const SizedBox(width: 34, height: 28),
+                          Positioned(
+                            top: 0,
+                            left: 0,
+                            child: Text(
+                              '“',
+                              selectable: false,
+                              style: TextStyle(
+                                fontFamily:
+                                    context.theme.typefaces.headingOrSans,
+                                fontSize: 76,
+                                height: .68,
+                                color: Color(print.palette.primary),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    Expanded(
+                      child: Text(
+                        quote,
+                        size: FontSize.lg,
+                        lineHeight: LineHeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: speaker,
+          ),
         ],
+      );
+    }
+    return Card(
+      borderColor: edge,
+      child: Collection(
+        gap: 12,
+        children: [?stars, Text(showQuotes ? '“$quote”' : quote), speaker],
       ),
     );
   }

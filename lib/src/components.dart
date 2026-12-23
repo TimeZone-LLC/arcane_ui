@@ -4,13 +4,19 @@ import 'package:arcane_ui/src/art.dart' show asciiWaveform;
 
 import 'package:arcane_ui/calendar_face.dart';
 import 'package:arcane_ui/card_face.dart' show CardFace;
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/neon_face.dart';
 import 'package:arcane_ui/pagination_face.dart';
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/fields.dart' show ArcaneFieldScope;
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/navigation.dart';
+import 'package:arcane_ui/src/text_width.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 export 'package:arcane_ui/src/data_table.dart';
@@ -146,6 +152,9 @@ class ArcaneToggleSwitch extends StatelessWidget {
   final String? id, label, ariaLabel, group, itemValue;
   final ComponentSize size;
   final ColorVariant color;
+
+  /// Names of the two states, for the families that write them in the switch.
+  final (String on, String off) states;
   final ValueChanged<bool>? onChanged;
   const ArcaneToggleSwitch({
     this.id,
@@ -156,6 +165,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
     this.label,
     this.ariaLabel,
     this.labelLeft = false,
+    this.states = const ('On', 'Off'),
     this.size = ComponentSize.md,
     this.color = ColorVariant.primary,
     this.disabled = false,
@@ -173,6 +183,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
     this.label,
     this.ariaLabel,
     this.labelLeft = false,
+    this.states = const ('On', 'Off'),
     this.size = ComponentSize.md,
 
     this.disabled = false,
@@ -190,6 +201,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
     this.label,
     this.ariaLabel,
     this.labelLeft = false,
+    this.states = const ('On', 'Off'),
     this.size = ComponentSize.md,
 
     this.disabled = false,
@@ -207,6 +219,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
     this.label,
     this.ariaLabel,
     this.labelLeft = false,
+    this.states = const ('On', 'Off'),
     this.size = ComponentSize.md,
 
     this.disabled = false,
@@ -224,6 +237,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
     this.label,
     this.ariaLabel,
     this.labelLeft = false,
+    this.states = const ('On', 'Off'),
     this.size = ComponentSize.md,
 
     this.disabled = false,
@@ -243,6 +257,7 @@ class ArcaneToggleSwitch extends StatelessWidget {
       label: label ?? '',
       ariaLabel: ariaLabel,
       labelLeft: labelLeft,
+      states: states,
       value: value,
       size: size,
       color: color,
@@ -526,12 +541,6 @@ class BreadcrumbTrail extends Widget {
   final ArcaneBreadcrumbs source;
   const BreadcrumbTrail(this.source, {super.key});
 
-  double get fontSize => switch (source.size) {
-    BreadcrumbSize.sm => 12,
-    BreadcrumbSize.md => 14,
-    BreadcrumbSize.lg => 16,
-  };
-
   String get divider => switch (source.separator) {
     BreadcrumbSeparator.slash => '/',
     BreadcrumbSeparator.chevron => '›',
@@ -572,48 +581,103 @@ class BreadcrumbFace {
   final BreadcrumbTrail trail;
   const BreadcrumbFace(this.theme, this.trail);
 
-  ButtonStyleId? get style => theme.controls?.buttonStyle;
+  ButtonStyleId? get style =>
+      Skin.covers(theme) ? theme.controls.buttonStyle : null;
   ThemePalette? get palette => theme.colors.roles;
-  bool get themed => style != null && palette != null;
+  bool get themed => style != null;
+  bool get ascii => style == ButtonStyleId.ascii;
   bool get classic => style == ButtonStyleId.win95;
+  bool get minimal => style == ButtonStyleId.minimalism;
+  bool get studio => style == ButtonStyleId.studio;
+  bool get compact => minimal || style == ButtonStyleId.shadcn;
+  bool get _chevron => trail.source.separator == BreadcrumbSeparator.chevron;
+  bool get iconDivider =>
+      _chevron &&
+      (style == ButtonStyleId.shadcn ||
+          studio ||
+          style == ButtonStyleId.knowledgeBase ||
+          style == ButtonStyleId.arcane);
+  String get divider => iconDivider
+      ? ArcaneIcon.chevronRight().character
+      : minimal && _chevron
+      ? '/'
+      : trail.divider;
+
+  /// Whether the separator needs mirroring on a right-to-left page.
+  bool get turns => iconDivider || divider == '→';
+  String get font => minimal || printStyle
+      ? theme.typefaces.controlOrSans
+      : theme.typefaces.sans;
+  double get fontSize => crispSize(font, switch (trail.source.size) {
+    BreadcrumbSize.sm => 12,
+    BreadcrumbSize.md when studio => theme.controls.fontSize,
+    BreadcrumbSize.md => 14,
+    BreadcrumbSize.lg => 16,
+  });
+  double get gap => switch (style) {
+    null => 8,
+    ButtonStyleId.win95 => 6,
+    ButtonStyleId.knowledgeBase => 8,
+    ButtonStyleId.arcane => 8,
+    ButtonStyleId.studio => 4,
+    _ => 10,
+  };
+  double get height => switch (style) {
+    ButtonStyleId.minimalism => 20 / 14,
+    ButtonStyleId.shadcn => 20 / 14,
+    ButtonStyleId.neucomic => 1.5,
+    ButtonStyleId.neubrutalism => 1.7,
+    ButtonStyleId.knowledgeBase => 1.5,
+    ButtonStyleId.win95 => 16 / 14,
+    ButtonStyleId.studio => Skin(theme).denseLeading,
+    _ => 1.6,
+  };
+  int get current => ascii
+      ? palette!.secondaryForeground
+      : palette?.foreground ?? theme.colors.ink;
+  int get link => switch (style) {
+    ButtonStyleId.win95 || ButtonStyleId.neubrutalism => current,
+    ButtonStyleId.ascii || ButtonStyleId.knowledgeBase => palette!.primary,
+    _ => palette?.mutedForeground ?? theme.colors.muted,
+  };
+
+  /// Label of a link under the pointer, focused or held.
+  int get hover => switch (style) {
+    ButtonStyleId.neon => palette!.glow,
+    ButtonStyleId.neubrutalism => palette!.primaryForeground,
+    ButtonStyleId.ascii ||
+    ButtonStyleId.arcane ||
+    ButtonStyleId.studio => current,
+    _ => compact ? current : link,
+  };
+  int get held => ascii ? palette!.success : hover;
+  bool get hoverUnderline =>
+      minimal ||
+      studio ||
+      style == ButtonStyleId.arcane ||
+      style == ButtonStyleId.neon;
+  int get separator => switch (style) {
+    ButtonStyleId.win95 => palette!.mutedForeground,
+    ButtonStyleId.neucomic => current & 0xffffff | 0x99000000,
+    ButtonStyleId.neubrutalism => current,
+    ButtonStyleId.ascii ||
+    ButtonStyleId.knowledgeBase => palette!.mutedForeground,
+    _ => link,
+  };
   bool get printStyle =>
       style == ButtonStyleId.neucomic || style == ButtonStyleId.neubrutalism;
-  bool get compact =>
-      style == ButtonStyleId.minimalism || style == ButtonStyleId.shadcn;
-  bool get iconDivider =>
-      themed &&
-      compact &&
-      trail.source.separator == BreadcrumbSeparator.chevron;
-  String get divider =>
-      iconDivider ? ArcaneIcon.chevronRight().character : trail.divider;
-  String get font => style == ButtonStyleId.ascii ? 'ArcaneMono' : theme.font;
-  double get gap => !themed
-      ? 8
-      : classic
-      ? 11.6
-      : 10;
-  double get height => compact
-      ? 20 / 14
-      : style == ButtonStyleId.neucomic
-      ? 1.5
-      : printStyle
-      ? 1.7
-      : 1.6;
-  int get current => palette?.foreground ?? theme.colors.ink;
-  int get link =>
-      classic ? current : palette?.mutedForeground ?? theme.colors.muted;
-  int get separator => classic
-      ? (palette?.isDark == true ? 0xffaaaaaa : 0xff808080)
-      : printStyle
-      ? current & 0xffffff | 0x99000000
-      : link;
   int get dividerWeight => printStyle ? 900 : 400;
+
+  /// Links in the color of the text need a line to tell them apart.
+  bool get underlined => style == ButtonStyleId.neubrutalism;
   int weight(bool active) => active
-      ? (classic
-            ? 700
-            : compact
-            ? 400
-            : 600)
+      ? switch (style) {
+          ButtonStyleId.win95 => 700,
+          ButtonStyleId.neucomic => 700,
+          ButtonStyleId.minimalism => 700,
+          ButtonStyleId.shadcn => 400,
+          _ => 600,
+        }
       : (printStyle ? 700 : 400);
 }
 
@@ -727,9 +791,11 @@ class ArcanePagination extends StatelessWidget {
   Widget build(BuildContext context) {
     // Renderer lists control the numbers independently of button styling.
     final simple = _pageNumbers == null && variant == PaginationStyle.simple;
-    final face = variant == PaginationStyle.outline && size == PaginationSize.md
-        ? PaginationFace.resolve(context.theme)
-        : null;
+    final face = PaginationFace.resolve(
+      context.theme,
+      variant: variant,
+      size: size,
+    );
     final ends = !simple && showFirstLast && totalPages > 2;
     Widget go(int n, [String? text, String? name]) {
       final current = text == null && n == currentPage;
@@ -748,6 +814,8 @@ class ArcanePagination extends StatelessWidget {
             current ? ButtonVariant.primary : ButtonVariant.secondary,
           PaginationStyle.ghost =>
             current ? ButtonVariant.outline : ButtonVariant.ghost,
+          PaginationStyle.simple when face?.classic ?? false =>
+            ButtonVariant.outline,
           PaginationStyle.simple => ButtonVariant.link,
         },
         disabled: !enabled,
@@ -755,31 +823,86 @@ class ArcanePagination extends StatelessWidget {
       );
     }
 
-    final count = Text('Page $currentPage of $totalPages');
-    final buttons = Wrap(
-      alignment: face != null && (face.ascii || face.print)
-          ? WrapAlignment.start
-          : WrapAlignment.center,
+    final TextStyle? words = switch (face) {
+      final PaginationFace face when face.minimal => TextStyle(
+        fontFamily: face.font,
+        fontSize: face.fontSize,
+      ),
+      final PaginationFace face when face.shadcn => TextStyle(
+        fontSize: face.fontSize,
+        height: 20 / face.fontSize,
+        tabularFigures: true,
+        color: Color(face.palette.mutedForeground),
+      ),
+      final PaginationFace face when face.studio => TextStyle(
+        fontSize: face.fontSize,
+        tabularFigures: true,
+        color: Color(face.palette.mutedForeground),
+      ),
+      _ => null,
+    };
+    final count = Text('Page $currentPage of $totalPages', style: words);
+    // The words between two Win95 buttons need more air than two numbers.
+    final double gap = simple && face?.classic == true ? 8 : face?.gap ?? 4;
+    final bool leading = face != null && (face.ascii || face.print);
+    final double rowGap = face?.print == true ? 12 : gap;
+    Wrap line(List<Widget> children, {double? apart}) => Wrap(
+      alignment: leading ? WrapAlignment.start : WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: face?.gap ?? 4,
-      runSpacing: face?.print == true ? 12 : face?.gap ?? 4,
-      children: [
-        if (ends) go(1, '«', 'First page'),
-        if (showPrevNext)
-          go(
-            currentPage - 1,
-            previousText,
-            previousText == '←' ? 'Previous page' : null,
-          ),
-        for (final page in pageNumbers)
-          page == null ? face?.ellipsis ?? const Text('…') : go(page),
-        if (simple && showPageCount) count,
-        if (showPrevNext)
-          go(currentPage + 1, nextText, nextText == '→' ? 'Next page' : null),
-        if (ends) go(totalPages, '»', 'Last page'),
-        if (!simple && showPageCount) count,
-      ],
+      spacing: apart ?? gap,
+      runSpacing: rowGap,
+      children: children,
     );
+    final Widget previous = go(
+      currentPage - 1,
+      previousText,
+      previousText == '←' ? 'Previous page' : null,
+    );
+    final Widget next = go(
+      currentPage + 1,
+      nextText,
+      nextText == '→' ? 'Next page' : null,
+    );
+    // Where one line is too short, the count goes below, so that Next never
+    // stands alone.
+    final Widget buttons = simple && showPrevNext && showPageCount
+        ? LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints bounds) {
+              final ArcaneTheme theme = context.theme;
+              // The widths are estimates, so they get some room to spare.
+              final double scale = 1.03 * math.max(1, bounds.textScale);
+              double step(String label) => PaginationFace(
+                theme,
+                variant: variant,
+                size: size,
+              ).stepWidth(label, scale);
+              final double words =
+                  textWidth(count.data, count.resolve(theme)) * scale;
+              return step(previousText) + words + step(nextText) + 2 * gap <=
+                      bounds.maxWidth
+                  ? line([previous, count, next])
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: leading
+                          ? CrossAxisAlignment.start
+                          : CrossAxisAlignment.center,
+                      spacing: rowGap,
+                      children: [
+                        line([previous, next], apart: math.max(gap, 8)),
+                        count,
+                      ],
+                    );
+            },
+          )
+        : line([
+            if (ends) go(1, '«', 'First page'),
+            if (showPrevNext) previous,
+            for (final page in pageNumbers)
+              page == null ? face?.ellipsis ?? const Text('…') : go(page),
+            if (showPrevNext) next,
+            if (ends) go(totalPages, '»', 'Last page'),
+            if (showPageCount) count,
+          ]);
     if (face?.print == true) {
       return Padding(padding: const EdgeInsets.all(4), child: buttons);
     }
@@ -794,6 +917,11 @@ class ArcaneChartPoint {
   final String label;
   final num value;
   const ArcaneChartPoint({required this.label, required this.value});
+
+  /// A whole number reads the same whether it came as an int or a double.
+  String get figure => value.isFinite && value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : '$value';
 }
 
 class ArcaneChart extends StatelessWidget {
@@ -816,11 +944,7 @@ class ArcaneChart extends StatelessWidget {
   }) : assert(lineHeight == null || lineHeight > 0);
   @override
   Widget build(BuildContext context) {
-    final style = context.theme.controls?.buttonStyle,
-        palette = context.theme.colors.roles;
-    if (style != null && palette != null) {
-      return _chartLayout(this, context.theme, style, palette);
-    }
+    if (Skin.covers(context.theme)) return _chartLayout(this, context.theme);
     final labelStyle = lineHeight == null
         ? null
         : TextStyle(height: lineHeight);
@@ -831,11 +955,12 @@ class ArcaneChart extends StatelessWidget {
     return Collection(
       gap: 8,
       children: [
-        if (title != null) Text(title!, heading: true, style: labelStyle),
+        if (title != null)
+          Text(title!, heading: true, size: FontSize.lg, style: labelStyle),
         if (description != null)
           Text(description!, muted: true, style: labelStyle),
         for (final point in points) ...[
-          Text('${point.label}  ${point.value}', style: labelStyle),
+          Text('${point.label}  ${point.figure}', style: labelStyle),
           ProgressBar(
             value: peak > 0 && point.value.isFinite && point.value > 0
                 ? point.value / peak
@@ -861,6 +986,10 @@ class DateRange {
   bool contains(DateTime date) =>
       !_civil(date).isBefore(_civil(start)) &&
       !_civil(date).isAfter(_civil(end));
+
+  /// Whether [date] lies between the first and the last day.
+  bool surrounds(DateTime date) =>
+      _civil(date).isAfter(_civil(start)) && _civil(date).isBefore(_civil(end));
 }
 
 // Calendar values represent local dates. Compare their components rather
@@ -902,6 +1031,9 @@ class ArcaneCalendar extends StatefulWidget {
   final ValueChanged<DateTime>? onRangeStart;
 
   final DateTime? selected, month, minDate, maxDate;
+
+  /// Further chosen days, for a picker of several dates.
+  final List<DateTime> selectedDates;
   final ValueChanged<DateTime>? onSelect, onMonthChange;
   final bool Function(DateTime)? disabledDates;
   final int firstDayOfWeek;
@@ -913,6 +1045,7 @@ class ArcaneCalendar extends StatefulWidget {
   const ArcaneCalendar({
     this.id,
     this.selected,
+    this.selectedDates = const [],
     this.month,
     this.minDate,
     this.maxDate,
@@ -941,6 +1074,7 @@ class ArcaneCalendar extends StatefulWidget {
     this.id,
     required DateTime this.month,
     this.selected,
+    this.selectedDates = const [],
     this.minDate,
     this.maxDate,
     this.disabledDates,
@@ -1048,14 +1182,15 @@ class _CalendarState extends State<ArcaneCalendar> {
         (DateTime(month.year, month.month).weekday - widget.firstDayOfWeek) % 7;
     final days = DateTime(month.year, month.month + 1, 0).day;
     final range = widget.mode == CalendarMode.range;
-    final selection = range ? anchor : widget.selected;
+    final Set<DateTime> chosen = {
+      if (range) ?anchor else ...[?widget.selected, ...widget.selectedDates],
+    }.map(_civil).toSet();
     final span = range && anchor == null ? widget.selectedRange : null;
     final today = widget.showToday ? _civil(DateTime.now()) : null;
     Button day(int n) {
       final date = DateTime(shown.year, shown.month, n);
       final selected =
-          (selection != null && _civil(selection) == _civil(date)) ||
-          span?.contains(date) == true;
+          chosen.contains(_civil(date)) || span?.contains(date) == true;
       final isToday = today == _civil(date);
       return Button(
         label: '${date.day}',
@@ -1088,19 +1223,19 @@ class _CalendarState extends State<ArcaneCalendar> {
     );
     final hint = !range
         ? null
+        : span != null
+        ? '${calendarDateLabel(span.start)} to ${calendarDateLabel(span.end)}'
         : anchor == null
         ? 'Choose a start date'
         : 'Start ${calendarDateLabel(anchor!)}. Choose an end date.';
-    final style = context.theme.controls?.buttonStyle;
-    final palette = context.theme.colors.roles;
-    if (style != null && palette != null) {
+    final face = CalendarFace.resolve(context.theme);
+    if (face != null) {
       return ArcaneFieldScope.bind(
         context,
         widget,
-        ControlGroup(
+        CalendarGroup(
           id: widget.id,
-          label: 'Calendar',
-          child: CalendarFace(style, palette).build(
+          child: face.build(
             month: shown,
             today: today,
             firstDay: owner.firstDayOfWeek,
@@ -1111,87 +1246,125 @@ class _CalendarState extends State<ArcaneCalendar> {
             next: next,
             goToday: goToday,
             hint: hint,
+            range: span,
             day: day,
           ),
         ),
       );
     }
 
-    final calendar = Collection(
-      children: [
-        Wrap(
-          spacing: 8,
-          children: [
-            Button.outline(label: 'Previous', onPressed: previous),
-            Text('${month.year} / ${month.month}'),
-            Button.outline(label: 'Next', onPressed: next),
-            if (widget.showToday)
-              Button.ghost(label: 'Today', onPressed: goToday),
-          ],
-        ),
-        if (hint != null) Text(hint),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: widget.showWeekNumbers ? 400 : 350,
-            child: Collection(
-              gap: 4,
-              children: [
+    final List<Button> dates = [for (int n = 1; n <= days; n++) day(n)];
+    final int? stop = MonthButton.stop(
+      dates,
+      today?.difference(DateTime.utc(shown.year, shown.month)).inDays,
+    );
+    Widget turn(String label, VoidCallback? press, int months) => MonthButton(
+      Button.outline(label: label, onPressed: press),
+      turn: months,
+    );
+    final calendar = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints bounds) {
+        final double scale = math.max(1, bounds.textScale);
+        // Week numbers give way before a day gets smaller than a finger.
+        final double lead = widget.showWeekNumbers
+            ? (bounds.maxWidth - 7 * 44 * scale).clamp(20 * scale, 50 * scale)
+            : 0;
+        final double cell = ((bounds.maxWidth - lead) / 7).clamp(
+          CalendarFace.leastDay * scale,
+          50 * scale,
+        );
+        final double width = lead + 7 * cell;
+        Widget label(double width, String text) => Container(
+          width: width,
+          alignment: Alignment.center,
+          child: Text(text, muted: true),
+        );
+        final Widget weeks = SizedBox(
+          width: width,
+          child: Collection(
+            gap: 4,
+            children: [
+              Row(
+                children: [
+                  if (widget.showWeekNumbers) label(lead, '#'),
+                  for (int col = 0; col < 7; col++)
+                    label(
+                      cell,
+                      const [
+                        'Su',
+                        'Mo',
+                        'Tu',
+                        'We',
+                        'Th',
+                        'Fr',
+                        'Sa',
+                      ][(col + widget.firstDayOfWeek) % 7],
+                    ),
+                ],
+              ),
+              for (int n = 1 - offset; n <= days; n += 7)
                 Row(
                   children: [
                     if (widget.showWeekNumbers)
-                      const SizedBox(width: 50, child: Text('Wk')),
-                    for (int col = 0; col < 7; col++)
+                      label(
+                        lead,
+                        '${isoWeek(DateTime(month.year, month.month, n + (4 - widget.firstDayOfWeek) % 7))}',
+                      ),
+                    for (int k = 0; k < 7; k++)
                       SizedBox(
-                        width: 50,
-                        child: Text(
-                          [
-                            'Su',
-                            'Mo',
-                            'Tu',
-                            'We',
-                            'Th',
-                            'Fr',
-                            'Sa',
-                          ][(col + widget.firstDayOfWeek) % 7],
-                        ),
+                        width: cell,
+                        child: n + k < 1 || n + k > days
+                            ? const SizedBox.shrink()
+                            : MonthButton(
+                                dates[n + k - 1],
+                                size: ButtonSize.sm,
+                                date: DateTime.utc(
+                                  shown.year,
+                                  shown.month,
+                                  n + k,
+                                ),
+                                column: k,
+                                tabStop: n + k - 1 == stop,
+                              ),
                       ),
                   ],
                 ),
-                for (int n = 1 - offset; n <= days; n += 7)
-                  Row(
-                    children: [
-                      if (widget.showWeekNumbers)
-                        SizedBox(
-                          width: 50,
-                          child: Text(
-                            '${isoWeek(DateTime(month.year, month.month, n + (4 - widget.firstDayOfWeek) % 7))}',
-                            muted: true,
-                          ),
-                        ),
-                      for (int k = 0; k < 7; k++)
-                        SizedBox(
-                          width: 50,
-                          child: n + k < 1 || n + k > days
-                              ? const SizedBox.shrink()
-                              : day(n + k),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
+            ],
           ),
-        ),
-      ],
+        );
+        return Collection(
+          children: [
+            CalendarPopup.words(
+              context,
+              bounds,
+              Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  turn('Previous', previous, -1),
+                  Text('${month.year} / ${month.month}', ownDirection: true),
+                  turn('Next', next, 1),
+                  if (widget.showToday)
+                    Button.ghost(label: 'Today', onPressed: goToday),
+                ],
+              ),
+            ),
+            if (hint != null) CalendarPopup.words(context, bounds, Text(hint)),
+            if (width <= bounds.maxWidth)
+              weeks
+            else
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: weeks,
+              ),
+          ],
+        );
+      },
     );
-    if (widget.id == null &&
-        ArcaneFieldScope.maybeOf(context)?.control != widget) {
-      return calendar;
-    }
     return ArcaneFieldScope.bind(
       context,
       widget,
-      ControlGroup(id: widget.id, label: 'Calendar', child: calendar),
+      CalendarGroup(id: widget.id, child: calendar),
     );
   }
 }
@@ -1254,6 +1427,34 @@ class InputGroupButton extends Button {
   static const paddingX = 15.8941;
 }
 
+/// Hands [action] to the [TextInput] below it. The field centers it on the
+/// editor, between its label and its message. The editor stays where it is
+/// when the action comes and goes.
+class FieldAction extends InheritedWidget {
+  const FieldAction({
+    required this.action,
+    required this.width,
+    required this.gap,
+    required super.child,
+    super.key,
+  });
+
+  final Widget? action;
+
+  /// Largest width of the editor. An infinite one fills the row.
+  final double width;
+  final double gap;
+
+  static FieldAction? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FieldAction>();
+
+  @override
+  bool updateShouldNotify(FieldAction oldWidget) =>
+      action != oldWidget.action ||
+      width != oldWidget.width ||
+      gap != oldWidget.gap;
+}
+
 class ArcaneInputGroup extends StatelessWidget {
   final List<Widget> children;
   final double gap;
@@ -1261,60 +1462,53 @@ class ArcaneInputGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final input = children.whereType<TextInput>().firstOrNull;
-    final face = input == null
-        ? null
-        : context.theme.fieldFace(input.size.buttonSize);
-    if (face != null) {
-      // The stylesheet lets the editor shrink before the action. Preserve
-      // wrapping for composite groups with additional controls.
-      Widget action(Button button) =>
-          (face.ascii || face.comic || face.classic) &&
-              button.runtimeType == Button
-          ? InputGroupButton._(button, face.height)
-          : button;
-      if (children case [final TextInput editor, final Button button]) {
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: gap,
-          children: [
-            Flexible(
-              key: editor.key,
-              child: Container(
-                width: double.infinity,
-                constraints: BoxConstraints(maxWidth: face.groupedWidth),
-                child: editor,
+    if (input == null) {
+      return ResponsiveBuilder(
+        builder: (_, size) => size == WidthClass.compact
+            ? Collection(gap: gap, children: children)
+            : Row(
+                spacing: gap,
+                children: [
+                  for (final child in children)
+                    Expanded(key: child.key, child: child),
+                ],
               ),
-            ),
-            Flexible(flex: 0, key: button.key, child: action(button)),
-          ],
-        );
-      }
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        crossAxisAlignment: WrapCrossAlignment.start,
-        children: [
-          for (final child in children)
-            if (child is TextInput)
-              Container(key: child.key, width: face.groupedWidth, child: child)
-            else if (child is Button)
-              action(child)
-            else
-              child,
-        ],
       );
     }
-    return ResponsiveBuilder(
-      builder: (_, size) => size == WidthClass.compact
-          ? Collection(gap: gap, children: children)
-          : Row(
-              spacing: gap,
-              children: [
-                for (final child in children)
-                  Expanded(key: child.key, child: child),
-              ],
-            ),
+    final FieldFace? face = context.theme.fieldFace(input.size.buttonSize);
+    final double width = face?.groupedWidth ?? 240;
+    // The stylesheet lets the editor shrink before the action. Preserve
+    // wrapping for composite groups with additional controls.
+    Widget action(Button button) =>
+        face != null &&
+            (face.ascii || face.comic || face.classic) &&
+            button.runtimeType == Button
+        ? InputGroupButton._(button, face.height)
+        : button;
+    if (children case [final TextInput editor, final Button button]) {
+      return FieldAction(
+        action: action(button),
+        width: width,
+        gap: gap,
+        child: editor,
+      );
+    }
+    return Wrap(
+      spacing: gap,
+      runSpacing: gap,
+      crossAxisAlignment:
+          input.label == null && input.error == null && input.helperText == null
+          ? WrapCrossAlignment.center
+          : WrapCrossAlignment.start,
+      children: [
+        for (final child in children)
+          if (child is TextInput)
+            Container(key: child.key, width: width, child: child)
+          else if (child is Button)
+            action(child)
+          else
+            child,
+      ],
     );
   }
 }

@@ -1,6 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 void main() {
   test('named cards resolve backgrounds, outlines and shadows per theme', () {
     const elevated = Card.elevated(child: Text('Featured'));
@@ -161,6 +163,14 @@ void main() {
   );
 
   test('pricing overrides apply without losing tier features or specs', () {
+    BuildContext themed(ArcaneTheme theme) => BuildContext(
+      (Type type) => type == Theme
+          ? Theme(data: theme, child: const Text('Prices'))
+          : null,
+      services: PlatformServices(),
+      confirm: (_, _) async => false,
+      notify: (_) {},
+    );
     const tier = PricingTier(
       name: 'Studio',
       description: 'Group',
@@ -176,8 +186,10 @@ void main() {
       price: '£7',
       excludedFeatures: ['Hosting'],
       specs: [SpecEntry(label: 'Storage', value: '1 GB')],
-    ).build(context) as Card;
-    final children = (card.child! as Collection).children;
+    );
+    final BuildContext context = themed(ArcaneTheme.minimalism);
+    final children =
+        ((card.build(context) as Card).child! as Collection).children;
     expect(children.whereType<Text>().map((t) => t.data), [
       'New name',
       'Group',
@@ -195,5 +207,15 @@ void main() {
       'Storage',
     );
     expect((children.last as Button).label, 'Select Studio');
+    final BuildContext product = themed(ArcaneTheme.shadcn);
+    final List<Widget> parts = nested(card.build(product), product).toList();
+    expect(
+      parts.whereType<Text>().map((Text t) => t.data),
+      containsAll(<String>['New name', 'Group', 'Seats', 'Hosting']),
+    );
+    expect(parts.whereType<Icon>().map((Icon icon) => icon.label), <String>[
+      '',
+      'Excluded',
+    ]);
   });
 }

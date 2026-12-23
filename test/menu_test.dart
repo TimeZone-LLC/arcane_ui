@@ -1,6 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 void main() {
   test(
     'dropdown triggers replace child activation and preserve button state',
@@ -80,7 +82,10 @@ void main() {
         openMenuIndex: index,
         onMenuChange: changes.add,
       );
-      return (bar.build(context) as Wrap).children.cast<ArcaneDropdownMenu>();
+      return nested(
+        bar.build(context),
+        context,
+      ).whereType<ArcaneDropdownMenu>().toList();
     }
 
     final menus = entries(1);

@@ -1,5 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/sidebar_face.dart';
 import 'package:test/test.dart';
+
+import 'nested.dart';
 
 void main() {
   test('sidebar state survives parent builds and follows a changed collapse property', () {
@@ -18,8 +21,8 @@ void main() {
     final binding = StateBinding(sidebar(false), context, (change) => change());
     addTearDown(binding.dispose);
     NavigationRegion region() => binding.build() as NavigationRegion;
-    final group = (region().child as InheritedWidget).child as Collection;
-    (group.children.first as NavigationAction).button.onPressed!();
+    final toggle = nested(region(), context).whereType<NavigationAction>();
+    toggle.single.button.onPressed!();
     binding.update(sidebar(false));
     expect(region().width, 64);
     expect(changes, [true]);
@@ -52,10 +55,7 @@ void main() {
       );
       NavigationRegion region() => binding.build() as NavigationRegion;
       NavigationAction action() =>
-          ((region().child as InheritedWidget).child as Collection)
-                  .children
-                  .first
-              as NavigationAction;
+          nested(region(), context).whereType<NavigationAction>().single;
       final stale = action().button.onPressed!;
       stale();
       expect(events, ['toggle']);
@@ -107,6 +107,84 @@ void main() {
       isNull,
     );
   });
+  test('rows outside a sidebar keep the navigation skin of every preset', () {
+    for (final theme in ArcaneTheme.presets) {
+      final context = BuildContext(
+        (type) => type == Theme
+            ? Theme(data: theme, child: const SizedBox.shrink())
+            : null,
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
+      );
+      final row = (const Tile(
+        titleText: 'Emma',
+        subtitleText: 'Jane Austen',
+        href: '/emma',
+      ).build(context) as ArcaneSidebarItem).build(context).button;
+      expect(row, isA<SidebarButton>(), reason: theme.name);
+      final button = row as SidebarButton;
+      expect(button.label, 'Emma');
+      expect(button.detail, 'Jane Austen');
+      expect(button.accessibleName, 'Emma, Jane Austen');
+      expect(button.fullWidth, isTrue, reason: theme.name);
+      expect(button.branch, isNull);
+    }
+  });
+  test('a section keeps its plain heading in high contrast', () {
+    for (final ArcaneTheme preset in ArcaneTheme.presets) {
+      final BuildContext context = BuildContext(
+        (Type type) => type == Theme
+            ? Theme(
+                data: preset.preferences(highContrast: true),
+                child: const SizedBox.shrink(),
+              )
+            : null,
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
+      );
+      const ArcaneSidebarSection section = ArcaneSidebarSection(
+        label: 'Packages',
+        children: <Widget>[],
+      );
+      final Text title = nested(
+        section.build(context),
+        context,
+      ).whereType<Text>().single;
+      expect(title.data, 'Packages');
+      expect(title.style, isNull, reason: preset.name);
+    }
+  });
+  test('contents close their tree at the last entry', () {
+    const toc = ArcaneToc(
+      entries: [
+        TocEntry(id: 'a', text: 'First', depth: 1),
+        TocEntry(id: 'b', text: 'Last', depth: 1),
+      ],
+    );
+    final context = BuildContext(
+      (_) => null,
+      services: PlatformServices(),
+      confirm: (_, _) async => false,
+      notify: (_) {},
+    );
+    final scope =
+        (toc.build(context) as NavigationRegion).child as InheritedWidget;
+    final List<ArcaneSidebarItem> items = nested(
+      scope,
+      context,
+    ).whereType<ArcaneSidebarItem>().toList();
+    BuildContext inside(Widget _) => BuildContext(
+      (type) => type == scope.runtimeType ? scope : null,
+      services: PlatformServices(),
+      confirm: (_, _) async => false,
+      notify: (_) {},
+    );
+    SidebarBranch? branch(ArcaneSidebarItem row) =>
+        (row.build(inside(row)).button as SidebarButton).branch;
+    expect(items.map(branch), [SidebarBranch.fork, SidebarBranch.end]);
+  });
   test(
     'nested table of contents keeps depth, labels and fragment encoding',
     () {
@@ -121,8 +199,14 @@ void main() {
       final root = TocEntry.fromJson(data);
       final clone = TocEntry.fromJson(root.toJson());
       expect(clone.children.single.depth, 2);
-      final links = ArcaneToc(entries: [clone]).links([clone], 0);
-      final item = (links.last as Padding).child as ArcaneSidebarItem;
+      final Row row =
+          ArcaneToc(entries: [clone])
+                  .links(<TocEntry>[clone], 0, arrows: true)
+                  .last
+              as Row;
+      expect((row.children.first as SizedBox).width, greaterThan(0));
+      final ArcaneSidebarItem item =
+          (row.children.last as Expanded).child as ArcaneSidebarItem;
       expect(item.destination.toString(), '#two%20words');
       expect(item.label, 'Detail');
     },

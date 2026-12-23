@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:arcane_ui/card_face.dart';
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/pagination_face.dart';
+import 'package:arcane_ui/src/compact.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 /// A free-scrolling row. Each card gets finite width even on a small screen.
@@ -270,7 +274,9 @@ class _CarouselState extends State<ArcaneNavigableCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final reduce = context.theme.reducedMotion;
+    final theme = context.theme;
+    final reduce = theme.reducedMotion;
+    final bool panel = theme.controls.buttonStyle == ButtonStyleId.shadcn;
     return LayoutBuilder(
       builder: (context, bounds) {
         final n = widget.children.length;
@@ -288,6 +294,21 @@ class _CarouselState extends State<ArcaneNavigableCarousel> {
             : widget.loop && visible < n
             ? n
             : math.max(1, n - visible + 1);
+        // The pager counts the slides where its numbers would break the row.
+        // Each entry is one button under a finger and its gap.
+        final double pitch = switch (theme.controls.buttonStyle) {
+          ButtonStyleId.minimalism || ButtonStyleId.shadcn => 44,
+          ButtonStyleId.studio => 46,
+          ButtonStyleId.win95 => 51,
+          ButtonStyleId.neon => 52,
+          ButtonStyleId.arcane || ButtonStyleId.knowledgeBase => 56,
+          ButtonStyleId.neucomic => 60,
+          ButtonStyleId.ascii || ButtonStyleId.neubrutalism => 72,
+        };
+        final bool numbered =
+            widget.showIndicators &&
+            count <= 7 &&
+            bounds.maxWidth >= pitch * (count + 2);
         final config = widget;
         final continuous = config is ArcaneInfiniteCarousel;
         if (continuous && count <= 1) motion.jump(0, count, 0);
@@ -350,61 +371,140 @@ class _CarouselState extends State<ArcaneNavigableCarousel> {
             children: [
               if (widget.height == null)
                 slides
+              else if (panel)
+                Container(
+                  constraints: BoxConstraints(maxHeight: widget.height!),
+                  child: SingleChildScrollView(child: slides),
+                )
               else
                 SizedBox(
                   height: widget.height,
                   child: SingleChildScrollView(child: slides),
                 ),
               if (count > 1)
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    if (widget.showArrows ||
-                        !widget.showIndicators ||
-                        count > 7)
-                      Button.outline(
-                        icon: ArcaneIcon.chevronLeft(),
-                        semanticLabel: 'Previous slide',
-                        onPressed: widget.loop || start > 0
-                            ? () => move(start - 1, count)
-                            : null,
-                      ),
-                    if (widget.showIndicators && count <= 7)
-                      for (var i = 0; i < count; i++)
-                        Button(
-                          label: '${i + 1}',
-                          semanticLabel: 'Slide ${i + 1} of $count',
-                          pressed: i == start,
-                          variant: i == start
-                              ? ButtonVariant.primary
-                              : ButtonVariant.ghost,
-                          onPressed: () => move(i, count),
-                        )
-                    else
-                      Text('${start + 1} of $count'),
-                    if (widget.showArrows ||
-                        !widget.showIndicators ||
-                        count > 7)
-                      Button.outline(
-                        icon: ArcaneIcon.chevronRight(),
-                        semanticLabel: 'Next slide',
-                        onPressed: widget.loop || start + 1 < count
-                            ? () => move(start + 1, count)
-                            : null,
-                      ),
-                    if (autoplay)
-                      Button.ghost(
-                        label: paused ? 'Play slides' : 'Pause slides',
-                        onPressed: () => setState(() => paused = !paused),
-                      ),
-                  ],
-                ),
+                _controls(context, start, count, autoplay, numbered: numbered),
             ],
           ),
         );
       },
     );
+  }
+
+  Widget _controls(
+    BuildContext context,
+    int start,
+    int count,
+    bool autoplay, {
+    required bool numbered,
+  }) {
+    final bool arrows = widget.showArrows || !numbered;
+    final VoidCallback? back = widget.loop || start > 0
+        ? () => move(start - 1, count)
+        : null;
+    final VoidCallback? forward = widget.loop || start + 1 < count
+        ? () => move(start + 1, count)
+        : null;
+    final ArcaneTheme theme = context.theme;
+    final Widget counter = compactCopy(
+      Text(
+        '${start + 1} of $count',
+        ownDirection: true,
+        style: Skin.remark(theme),
+      ),
+      theme,
+    );
+    final Widget? pause = !autoplay
+        ? null
+        : Button.ghost(
+            label: paused ? 'Play slides' : 'Pause slides',
+            onPressed: () => setState(() => paused = !paused),
+          );
+    Widget row(double spacing, List<Widget> children) => Wrap(
+      spacing: spacing,
+      runSpacing: math.max(8, spacing),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: children,
+    );
+
+    final PaginationFace? face = PaginationFace.resolve(theme);
+    if (face != null && (face.minimal || face.studio)) {
+      PageButton turn(
+        String label,
+        String name,
+        VoidCallback? press, {
+        bool current = false,
+      }) => PageButton(
+        face: face,
+        current: current,
+        label: label,
+        semanticLabel: name,
+        variant: ButtonVariant.outline,
+        size: ButtonSize.md,
+        disabled: press == null,
+        onPressed: press,
+      );
+      return row(8, [
+        row(face.gap, [
+          if (arrows) turn('←', 'Previous slide', back),
+          if (numbered)
+            for (int i = 0; i < count; i++)
+              turn(
+                '${i + 1}',
+                'Slide ${i + 1} of $count',
+                () => move(i, count),
+                current: i == start,
+              )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: counter,
+            ),
+          if (arrows) turn('→', 'Next slide', forward),
+        ]),
+        ?pause,
+      ]);
+    }
+    final ButtonStyleId style = theme.controls.buttonStyle;
+    final ButtonSize size = style == ButtonStyleId.shadcn
+        ? ButtonSize.icon
+        : ButtonSize.medium;
+    final double gap = switch (style) {
+      ButtonStyleId.neon when numbered => 4,
+      ButtonStyleId.neubrutalism when Skin.covers(theme) => 12,
+      _ => 8,
+    };
+    return row(gap, [
+      if (arrows)
+        Button.outline(
+          size: size,
+          icon: ArcaneIcon.chevronLeft(),
+          semanticLabel: 'Previous slide',
+          onPressed: back,
+        ),
+      if (numbered)
+        for (int i = 0; i < count; i++)
+          Button(
+            size: size,
+            label: '${i + 1}',
+            semanticLabel: 'Slide ${i + 1} of $count',
+            pressed: i == start,
+            // Brackets around an Ascii number already mark it.
+            variant: i == start && style != ButtonStyleId.ascii
+                ? ButtonVariant.primary
+                : ButtonVariant.ghost,
+            onPressed: () => move(i, count),
+          )
+      else
+        counter,
+      if (arrows)
+        Button.outline(
+          size: size,
+          icon: ArcaneIcon.chevronRight(),
+          semanticLabel: 'Next slide',
+          onPressed: forward,
+        ),
+      ?pause,
+    ]);
   }
 }
 
@@ -426,27 +526,57 @@ class ArcaneCarouselSection extends StatelessWidget {
   final String title;
   final Widget carousel;
   final Color? backgroundColor;
-  final EdgeInsets padding;
+  final EdgeInsets? padding;
   const ArcaneCarouselSection({
     this.label,
     required this.title,
     this.subtitle,
     required this.carousel,
     this.backgroundColor,
-    this.padding = const EdgeInsets.all(24),
+    this.padding,
     super.key,
   });
   @override
-  Widget build(BuildContext context) => Container(
-    color: backgroundColor ?? Color(context.theme.colors.surface),
-    padding: padding,
-    child: Collection(
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final Color? fill = backgroundColor;
+    final Widget content = Collection(
       children: [
         if (label != null) Text.bodySmall(label!),
         Text.heading2(title),
-        if (subtitle != null) Text(subtitle!),
+        if (subtitle != null) compactCopy(Text(subtitle!), theme),
         carousel,
       ],
-    ),
-  );
+    );
+    final bool studio = theme.controls.buttonStyle == ButtonStyleId.studio;
+    if (studio || theme.controls.buttonStyle == ButtonStyleId.shadcn) {
+      // Without a fill of its own the section stays on the page.
+      return Container(
+        padding:
+            padding ??
+            (fill == null
+                ? null
+                : EdgeInsets.all(studio ? Skin(theme).denseInset : 24)),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: fill == null ? null : Radius.md,
+        ),
+        child: content,
+      );
+    }
+    final Color surface = fill ?? Color(theme.colors.surface);
+    final Color edge = Color(theme.borderColor);
+    return Container(
+      decoration: Skin.slabs(theme)
+          ? BoxDecoration(
+              color: surface,
+              border: Border.all(color: edge, width: 3),
+              boxShadow: [BoxShadow(color: edge, offsetX: 5, offsetY: 5)],
+            )
+          : comicPanel(theme, fill: surface.value) ??
+                BoxDecoration(color: surface),
+      padding: padding ?? const EdgeInsets.all(24),
+      child: content,
+    );
+  }
 }

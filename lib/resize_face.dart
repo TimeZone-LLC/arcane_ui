@@ -2,44 +2,82 @@ import 'dart:math' as math;
 
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/card_face.dart';
+import 'package:arcane_ui/neon_face.dart';
 
 /// Splitter visuals are narrower than the accessible pointer target.
 class ResizeFace extends CardFace {
-  const ResizeFace(super.style, super.colors);
+  const ResizeFace(super.theme);
 
-  static ResizeFace? resolve(ArcaneTheme theme) {
-    final style = theme.controls?.buttonStyle;
-    final palette = theme.colors.roles;
-    return style == null || palette == null ? null : ResizeFace(style, palette);
-  }
+  static ResizeFace? resolve(ArcaneTheme theme) =>
+      Skin.covers(theme) ? ResizeFace(theme) : null;
 
   BoxShadow? get panelShadow => brutal ? shadows.single : null;
-  double get frame => brutal
-      ? 3
-      : comic
-      ? 2
-      : 0;
-  double get breadth => bold ? 14 : 12;
-  double get length => bold
-      ? 24
-      : simple
-      ? 16
-      : 18;
-  double get stroke => brutal
-      ? 4
-      : comic
-      ? 2
-      : ascii
-      ? 0
-      : 1;
-  double get corner => style == ButtonStyleId.shadcn
-      ? 4
-      : neon || comic
-      ? 2
-      : 0;
+  double get frame => bold ? 3 : 0;
+
+  /// Whether a grip rides on the line. The pointer finds a Studio line by its
+  /// cursor alone.
+  bool get gripped => !studio;
+
+  /// Width a mouse can catch the line on. Null leaves the finger target of the
+  /// layout.
+  double? get target => studio ? 6 : null;
+  double get breadth => bold
+      ? 14
+      : classic
+      ? 8
+      : 12;
+  double get length => switch (style) {
+    ButtonStyleId.ascii => 18,
+    ButtonStyleId.minimalism => 24,
+    ButtonStyleId.win95 => 18,
+    ButtonStyleId.neon => 24,
+    ButtonStyleId.shadcn => 16,
+    ButtonStyleId.neucomic => 24,
+    ButtonStyleId.neubrutalism => 32,
+    ButtonStyleId.knowledgeBase => 22,
+    ButtonStyleId.arcane => 28,
+    ButtonStyleId.studio => 0,
+  };
+  double get stroke => switch (style) {
+    ButtonStyleId.studio => 0,
+    ButtonStyleId.ascii => 0,
+    ButtonStyleId.win95 => 0,
+    ButtonStyleId.neucomic => 2,
+    ButtonStyleId.neubrutalism => 2,
+    _ => 1,
+  };
+  double get corner => switch (style) {
+    ButtonStyleId.neon => 2,
+    ButtonStyleId.shadcn => cornerXs,
+    ButtonStyleId.neucomic => 2,
+    ButtonStyleId.knowledgeBase => 0,
+    ButtonStyleId.arcane => cornerXs,
+    _ => 0,
+  };
   double get spacing => simple ? 1 : 2;
-  int get outline => classic && dark ? 0xff4a4a4a : edge;
-  int track(bool showGrip) => simple || bold || !showGrip && ascii ? edge : 0;
+  int get outline => neon ? colors.controlLine : edge;
+  int get track => switch (style) {
+    ButtonStyleId.neucomic => colors.background,
+    ButtonStyleId.win95 => colors.card,
+    ButtonStyleId.knowledgeBase => colors.muted,
+    ButtonStyleId.shadcn ||
+    ButtonStyleId.neubrutalism ||
+    ButtonStyleId.arcane ||
+    ButtonStyleId.studio => edge,
+    _ => 0,
+  };
+
+  /// Stroke of the [edge] line that a grip rides on, in place of a filled
+  /// track. Ascii dashes it.
+  double get rail => ascii
+      ? 1.5
+      : minimal || neon
+      ? 1
+      : 0;
+
+  /// Three strokes of a scale cross the rail instead of a grip.
+  bool get ticked => minimal;
+  int get tick => colors.foreground;
 
   /// A styled sidebar or split view measures its sized pane against the
   /// whole frame. Its unbounded sibling absorbs the divider width.
@@ -57,9 +95,10 @@ class ResizeFace extends CardFace {
     return index;
   }
 
-  double get leadingEdge => brutal
+  /// Line in [outline] on the two long sides of a gutter.
+  double get gutterEdge => comic
       ? 2
-      : comic || neon || classic
+      : book
       ? 1
       : 0;
 
@@ -70,20 +109,35 @@ class ResizeFace extends CardFace {
     return 0;
   }
 
-  int get fill => simple
-      ? edge
-      : neon
-      ? (dark ? 0xff181818 : 0xffd4e3dd)
-      : classic && dark
-      ? 0xff2a2a2a
-      : colors.card;
-  int get dot => ascii
-      ? colors.primary
-      : bold
-      ? edge
-      : classic
-      ? (dark ? 0xffbcbcbc : 0xff404040)
-      : colors.mutedForeground;
-  double width(ArcaneResizable config) =>
-      math.max(config.handleSize, config.showGrip ? breadth + leadingEdge : 0);
+  int get fill => switch (style) {
+    ButtonStyleId.ascii => colors.background,
+    ButtonStyleId.minimalism => 0,
+    ButtonStyleId.win95 => 0,
+    ButtonStyleId.neon => dark ? colors.accent : colors.popover,
+    ButtonStyleId.shadcn => colors.card,
+    ButtonStyleId.neucomic => inks.caption,
+    ButtonStyleId.neubrutalism => colors.card,
+    ButtonStyleId.knowledgeBase => colors.muted,
+    ButtonStyleId.arcane => colors.card,
+    ButtonStyleId.studio => 0,
+  };
+  int get dot => switch (style) {
+    ButtonStyleId.ascii => colors.primary,
+    ButtonStyleId.win95 => edges.shade,
+    ButtonStyleId.neucomic => inks.captionInk,
+    ButtonStyleId.neubrutalism => edge,
+    ButtonStyleId.neon => colors.glow,
+    ButtonStyleId.knowledgeBase => colors.primary,
+    ButtonStyleId.arcane => colors.mark,
+    _ => colors.mutedForeground,
+  };
+
+  /// Shadcn separates its panes with a hairline that the grip straddles, and
+  /// Studio with nothing but the line.
+  double width(ArcaneResizable config) => shadcn || studio
+      ? 1
+      : math.max(
+          math.max(config.handleSize, classic ? 6 : 0),
+          config.showGrip ? breadth : 0,
+        );
 }

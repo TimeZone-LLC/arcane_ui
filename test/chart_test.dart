@@ -1,6 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 void main() {
   final context = BuildContext(
     (_) => null,
@@ -17,8 +19,10 @@ void main() {
           ArcaneChartPoint(label: 'Day $i', value: value),
       ],
     );
-    final view = chart.build(context) as Collection;
-    return view.children.whereType<ProgressBar>().toList();
+    return nested(
+      chart.build(context),
+      context,
+    ).whereType<ProgressBar>().toList();
   }
 
   test('positive chart values scale to the peak and honor explicit colors', () {
@@ -34,7 +38,10 @@ void main() {
     expect(result.map((b) => b.indicatorColor), everyElement(0x80123456));
     expect(result[2].label, 'Day 2');
     expect(bars([-3, 0]).map((b) => b.value), [0, 0]);
-    expect(bars([1]).single.indicatorColor, isNull);
+    expect(
+      bars([1]).single.indicatorColor,
+      ArcaneTheme.shadcn.colors.roles!.primary,
+    );
     expect(bars([]), isEmpty);
   });
 
@@ -58,24 +65,72 @@ void main() {
       notify: (_) {},
     );
     final layout = chart.build(ascii) as LayoutBuilder;
-    for (final (width, waveSize, barSize) in [
-      (248.0, 13.392, 12.4),
-      (303.0, 16.362, 15.15),
-      (448.0, 21.6, 16.0),
+    for (final (width, waveSize) in [
+      (248.0, 13.392),
+      (303.0, 16.362),
+      (448.0, 21.6),
     ]) {
       final view =
           layout.builder(ascii, BoxConstraints(maxWidth: width)) as Collection;
       final wave = view.children.first as Collection;
       final row = view.children.last as Row;
-      final meter = (row.children[1] as Flexible).child as Collection;
+      final meter = row.children[1] as Flexible;
       expect(
         (wave.children.single as Text).style!.fontSize,
         closeTo(waveSize, .001),
       );
-      expect(
-        (meter.children.single as Text).style!.fontSize,
-        closeTo(barSize, .001),
-      );
+      expect((row.children.first as Flexible).flex, 3);
+      expect(meter.flex, 7);
+      final bar = meter.child as ProgressBar;
+      expect((bar.label, bar.value), ('June', 1));
+    }
+  });
+
+  test('the name column of a chart holds its longest word', () {
+    const String name = 'Frankenstein';
+    const chart = ArcaneChart(
+      points: [
+        ArcaneChartPoint(label: name, value: 24),
+        ArcaneChartPoint(label: 'Pride and Prejudice', value: 61),
+      ],
+    );
+    for (final ArcaneTheme theme in ArcaneTheme.presets) {
+      for (final double scale in <double>[1, 2]) {
+        final BuildContext context = BuildContext(
+          (_) => Theme(data: theme, child: chart),
+          services: PlatformServices(),
+          confirm: (_, _) async => false,
+          notify: (_) {},
+        );
+        final Widget built = chart.build(context);
+        final Widget view = built is LayoutBuilder
+            ? built.builder(
+                context,
+                BoxConstraints(maxWidth: 288, textScale: scale),
+              )
+            : built;
+        final Iterable<Widget> parts = nested(view, context);
+        final ChartColumn column = parts.whereType<ChartColumn>().first;
+        final double size = parts
+            .whereType<Text>()
+            .firstWhere((Text part) => part.data == name)
+            .style!
+            .fontSize!;
+        expect(
+          column.width! * scale,
+          built is LayoutBuilder && scale > 1
+              ? closeTo(134.4, .1)
+              : greaterThanOrEqualTo(
+                  name.length *
+                      size *
+                      switch (theme.controls.buttonStyle) {
+                        ButtonStyleId.ascii || ButtonStyleId.minimalism => .6,
+                        _ => .53,
+                      },
+                ),
+          reason: theme.name,
+        );
+      }
     }
   });
 

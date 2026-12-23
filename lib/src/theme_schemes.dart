@@ -1,36 +1,15 @@
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
-/// Keep family layout and accessibility settings when applying a named
-/// light/dark pair. The host remains responsible for font files and CSS.
+/// A named light and dark pair in the skin of its family.
 ArcaneTheme _scheme(
   String name,
   ArcaneTheme family,
   ThemeSeed light,
   ThemeSeed dark,
-) => ArcaneTheme(
+) => family.recolor(
   '${family.name} $name',
-  columns: family.columns,
-  surfaceStyle: family.surfaceStyle,
-  galleryCaptionPlacement: family.galleryCaptionPlacement,
-  icons: family.icons,
-  inset: family.inset,
   colors: Palette.fromSeed(light),
   darkColors: Palette.fromSeed(dark),
-  highContrastColors: family.highContrastColors,
-  font: family.font,
-  radius: family.radius,
-  fonts: family.fonts,
-  radii: family.radii,
-  controls: family.controls,
-  motion: family.motion,
-  gap: family.gap,
-  elevation: family.elevation,
-  bodySize: family.bodySize,
-  headingSize: family.headingSize,
-  targetSize: family.targetSize,
-  duration: family.duration,
-  easing: family.easing,
-  reducedMotion: family.reducedMotion,
 );
 
 enum ShadcnTheme {
@@ -267,26 +246,26 @@ enum NeonTheme {
 
   ThemeSeed get lightSeed => ThemeSeed(
     primary: color,
-    background: 0xFFF7F7F6,
-    secondary: 0xFFEDEDEB,
-    accent: 0xFFE3E3E0,
-    border: 0xFFC9C9C5,
-    destructive: 0xFF525252,
+    background: 0xFFE7EDEA,
+    secondary: 0xFFDBE4E0,
+    accent: 0xFFCFDCD6,
+    border: 0xFFB3C2BB,
+    destructive: 0xFFA80F35,
     success: color,
-    warning: 0xFF666666,
-    info: 0xFF404040,
+    warning: 0xFF7A4A00,
+    info: 0xFF0A4F7A,
   );
 
   ThemeSeed get darkSeed => ThemeSeed(
     primary: color,
-    background: 0xFF0B0B0B,
-    secondary: 0xFF181818,
-    accent: 0xFF222222,
-    border: 0xFF303030,
-    destructive: 0xFFA3A3A3,
+    background: 0xFF080B0B,
+    secondary: 0xFF18211F,
+    accent: 0xFF1F2B28,
+    border: 0xFF2A3733,
+    destructive: 0xFFFF5C6C,
     success: color,
-    warning: 0xFF8A8A8A,
-    info: 0xFFB3B3B3,
+    warning: 0xFFFFB52E,
+    info: 0xFF53B8FF,
     isDark: true,
   );
 
@@ -390,7 +369,6 @@ enum NeubrutalismTheme {
     darkMutedColor: 0xFF262323,
     darkCardHoverColor: 0xFF302C2C,
     darkForeground: 0xFFF5F0E8,
-    darkBorder: 0xFF79766A,
   ),
   greyscale(
     darkBackgroundColor: 0xFF101010,
@@ -398,7 +376,6 @@ enum NeubrutalismTheme {
     darkMutedColor: 0xFF292929,
     darkCardHoverColor: 0xFF292929,
     darkForeground: 0xFFF4F4F4,
-    darkBorder: 0xFF797979,
     color: 0xFF1F1F1F,
     accentHot: 0xFF000000,
     accentCool: 0xFF6E6E6E,
@@ -422,7 +399,6 @@ enum NeubrutalismTheme {
   final int? _darkMutedColor;
   final int? _darkCardHoverColor;
   final int darkForeground;
-  final int darkBorder;
   int get darkBackground => _darkBackgroundColor ?? 0xFF191917;
   int get darkSecondary => _darkSecondaryColor ?? 0xFF282824;
   int get darkMuted => _darkMutedColor ?? 0xFF33332D;
@@ -441,21 +417,17 @@ enum NeubrutalismTheme {
     this._darkMutedColor,
     this._darkCardHoverColor,
     this.darkForeground = 0xFFF3F0E7,
-    this.darkBorder = 0xFF79766A,
   });
 
   ThemeSeed lightSeed(NeubrutalismVariant variant) => ThemeSeed(
-    primary:
-        variant == NeubrutalismVariant.neuComic && this == NeubrutalismTheme.red
-        ? 0xFFD42D38
-        : color,
+    primary: color,
     background: variant == NeubrutalismVariant.neuComic
-        ? 0xFFFAF9F6
+        ? 0xFFFAF8F2
         : lightSurface,
     secondary: variant == NeubrutalismVariant.neuComic
-        ? 0xFFFFFFFF
+        ? 0xFFF1EDE2
         : lightSecondary,
-    accent: lightAccent,
+    accent: variant == NeubrutalismVariant.neuComic ? 0xFFFFE98A : lightAccent,
     border: variant == NeubrutalismVariant.neuComic ? 0xFF171717 : lightBorder,
     destructive: 0xFFFF4444,
     success: 0xFF88D498,
@@ -464,18 +436,17 @@ enum NeubrutalismTheme {
   );
 
   ThemeSeed darkSeed(NeubrutalismVariant variant) => ThemeSeed(
-    primary:
-        variant == NeubrutalismVariant.neuComic && this == NeubrutalismTheme.red
-        ? 0xFFB85C50
-        : color,
+    primary: color,
     background: variant == NeubrutalismVariant.neuComic
-        ? 0xFF17191C
+        ? 0xFF14161B
         : darkBackground,
     secondary: variant == NeubrutalismVariant.neuComic
-        ? 0xFF24272C
+        ? 0xFF2D323C
         : darkSecondary,
-    accent: color,
-    border: variant == NeubrutalismVariant.neuComic ? 0xFF767B83 : darkBorder,
+    accent: variant == NeubrutalismVariant.neuComic ? 0xFFFFD84D : color,
+    border: variant == NeubrutalismVariant.neuComic
+        ? 0xFFECE2CD
+        : darkForeground,
     destructive: 0xFFFF4444,
     success: 0xFF88D498,
     warning: 0xFFFFD23F,

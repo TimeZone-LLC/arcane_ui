@@ -1,6 +1,12 @@
+import 'dart:math' as math;
+
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/components.dart';
+import 'package:arcane_ui/src/inline_markdown.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/studio_face.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 /// An inline document table with rich cells. The first row labels the
@@ -98,17 +104,24 @@ class KeyValueTable extends Widget {
 class Markdown extends StatelessWidget {
   final String data;
 
-  const Markdown(this.data, {super.key});
+  /// Follows links to a relative address or a heading.
+  final ValueChanged<Uri>? onNavigate;
+
+  const Markdown(this.data, {this.onNavigate, super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      Collection(gap: 12, children: _MarkdownBlockParser.parse(data));
+  Widget build(BuildContext context) => Collection(
+    gap: 12,
+    children: _MarkdownBlockParser(onNavigate).parse(data),
+  );
 }
 
 class ArcaneTableMd extends StatelessWidget {
   final String text;
 
-  const ArcaneTableMd(this.text, {super.key});
+  final ValueChanged<Uri>? onNavigate;
+
+  const ArcaneTableMd(this.text, {this.onNavigate, super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -122,10 +135,15 @@ class ArcaneTableMd extends StatelessWidget {
       return Card(child: Text.body(text));
     }
 
-    final List<String> headers = _MarkdownBlockParser.splitCells(lines.first);
+    final List<String> headers = _MarkdownBlockParser.splitCells(lines.first)
+        .map(plainMarkdown)
+        .toList();
     final List<List<Widget>> rows = lines.skip(2).map((String line) {
       final List<String> cells = _MarkdownBlockParser.splitCells(line);
-      return cells.map((String cell) => Text.body(cell)).toList();
+      return <Widget>[
+        for (final String cell in cells)
+          inlineMarkdown(cell, onNavigate: onNavigate),
+      ];
     }).toList();
 
     final alignments = _MarkdownBlockParser.splitCells(lines[1]).map((cell) {
@@ -136,12 +154,57 @@ class ArcaneTableMd extends StatelessWidget {
   }
 }
 
+class _CodeListing extends StatelessWidget {
+  final String source;
+  const _CodeListing(this.source);
+
+  @override
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final Skin? skin = Skin.covers(theme) ? Skin(theme) : null;
+    final bool panel = skin?.shadcn == true;
+    final Text text = Text(
+      source,
+      family: FontFamily.mono,
+      size: panel ? FontSize.sm : null,
+      role: TextRole.code,
+      whiteSpace: WhiteSpace.preWrap,
+    );
+    return skin?.classic == true
+        ? beveled(
+            theme.colors.roles!,
+            Bevel.well,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: text,
+          )
+        : panel
+        ? Container(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+            decoration: BoxDecoration(
+              color: Color(skin!.palette.codeBackground),
+              border: Border.all(color: Color(skin.palette.border)),
+              borderRadius: Radius.md,
+            ),
+            child: text,
+          )
+        : Card(child: text);
+  }
+}
+
+/// Marker and words of one list row.
+typedef _MarkdownItem = (String marker, String text);
+
 class _MarkdownBlockParser {
-  static List<Widget> parse(String data) {
+  const _MarkdownBlockParser(this.onNavigate);
+
+  final ValueChanged<Uri>? onNavigate;
+  static final RegExp _bullet = RegExp(r'^(?:([-*+])|(\d+)[.)])\s+(.*)$');
+
+  List<Widget> parse(String data) {
     final List<String> lines = data.replaceAll('\r\n', '\n').split('\n');
     final List<Widget> widgets = <Widget>[];
     final List<String> paragraphLines = <String>[];
-    final List<String> listItems = <String>[];
+    final List<_MarkdownItem> listItems = <_MarkdownItem>[];
     final List<String> codeLines = <String>[];
     bool inCodeBlock = false;
     int index = 0;
@@ -154,16 +217,7 @@ class _MarkdownBlockParser {
         _flushParagraph(paragraphLines, widgets);
         _flushList(listItems, widgets);
         if (inCodeBlock) {
-          widgets.add(
-            Card(
-              child: Text(
-                codeLines.join('\n'),
-                family: FontFamily.mono,
-                role: TextRole.code,
-                whiteSpace: WhiteSpace.preWrap,
-              ),
-            ),
-          );
+          widgets.add(_CodeListing(codeLines.join('\n')));
           codeLines.clear();
         }
         inCodeBlock = !inCodeBlock;
@@ -189,7 +243,9 @@ class _MarkdownBlockParser {
           tableLines.add(lines[index]);
           index += 1;
         }
-        widgets.add(ArcaneTableMd(tableLines.join('\n')));
+        widgets.add(
+          ArcaneTableMd(tableLines.join('\n'), onNavigate: onNavigate),
+        );
         continue;
       }
 
@@ -203,7 +259,7 @@ class _MarkdownBlockParser {
       if (trimmed.startsWith('# ')) {
         _flushParagraph(paragraphLines, widgets);
         _flushList(listItems, widgets);
-        widgets.add(Text.pageTitle(trimmed.substring(2)));
+        widgets.add(Text.pageTitle(plainMarkdown(trimmed.substring(2))));
         index += 1;
         continue;
       }
@@ -211,7 +267,7 @@ class _MarkdownBlockParser {
       if (trimmed.startsWith('## ')) {
         _flushParagraph(paragraphLines, widgets);
         _flushList(listItems, widgets);
-        widgets.add(Text.sectionTitle(trimmed.substring(3)));
+        widgets.add(Text.sectionTitle(plainMarkdown(trimmed.substring(3))));
         index += 1;
         continue;
       }
@@ -219,7 +275,7 @@ class _MarkdownBlockParser {
       if (trimmed.startsWith('### ')) {
         _flushParagraph(paragraphLines, widgets);
         _flushList(listItems, widgets);
-        widgets.add(Text.heading2(trimmed.substring(4)));
+        widgets.add(Text.heading2(plainMarkdown(trimmed.substring(4))));
         index += 1;
         continue;
       }
@@ -227,14 +283,14 @@ class _MarkdownBlockParser {
       if (trimmed.startsWith('> ')) {
         _flushParagraph(paragraphLines, widgets);
         _flushList(listItems, widgets);
-        widgets.add(Card(child: Text.body(trimmed.substring(2))));
+        widgets.add(Card(child: _inline(trimmed.substring(2))));
         index += 1;
         continue;
       }
 
-      if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+      if (_bullet.firstMatch(trimmed) case final RegExpMatch item) {
         _flushParagraph(paragraphLines, widgets);
-        listItems.add(trimmed.substring(2).trim());
+        listItems.add((item[1] == null ? '${item[2]}.' : '•', item[3]!.trim()));
         index += 1;
         continue;
       }
@@ -248,16 +304,7 @@ class _MarkdownBlockParser {
     _flushList(listItems, widgets);
 
     if (inCodeBlock && codeLines.isNotEmpty) {
-      widgets.add(
-        Card(
-          child: Text(
-            codeLines.join('\n'),
-            family: FontFamily.mono,
-            role: TextRole.code,
-            whiteSpace: WhiteSpace.preWrap,
-          ),
-        ),
-      );
+      widgets.add(_CodeListing(codeLines.join('\n')));
     }
 
     return widgets;
@@ -297,18 +344,17 @@ class _MarkdownBlockParser {
     return cells;
   }
 
-  static void _flushParagraph(
-    List<String> paragraphLines,
-    List<Widget> widgets,
-  ) {
+  Widget _inline(String text) => inlineMarkdown(text, onNavigate: onNavigate);
+
+  void _flushParagraph(List<String> paragraphLines, List<Widget> widgets) {
     if (paragraphLines.isEmpty) {
       return;
     }
-    widgets.add(Text.body(paragraphLines.join(' ')));
+    widgets.add(_inline(paragraphLines.join(' ')));
     paragraphLines.clear();
   }
 
-  static void _flushList(List<String> listItems, List<Widget> widgets) {
+  void _flushList(List<_MarkdownItem> listItems, List<Widget> widgets) {
     if (listItems.isEmpty) {
       return;
     }
@@ -319,12 +365,15 @@ class _MarkdownBlockParser {
         spacing: 8,
         children: listItems
             .map(
-              (String item) => Row(
+              (_MarkdownItem item) => Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: <Widget>[
-                  const Text('•'),
-                  Expanded(child: Text.body(item)),
+                  Text.body(
+                    item.$1,
+                    style: const TextStyle(tabularFigures: true),
+                  ),
+                  Expanded(child: _inline(item.$2)),
                 ],
               ),
             )
@@ -370,27 +419,42 @@ class ArcaneSpecRow extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    alignment: WrapAlignment.spaceBetween,
-    crossAxisAlignment: WrapCrossAlignment.center,
-    spacing: 8,
-    runSpacing: 4,
-    children: [
-      Text(
-        label,
-        size: FontSize.sm,
-        color: TextColor.muted,
-        style: TextStyle(color: labelColor, fontSize: fontSize),
-      ),
-      Text(
-        value,
-        size: FontSize.sm,
-        weight: FontWeight.w600,
-        color: highlight ? TextColor.accent : TextColor.primary,
-        style: TextStyle(color: valueColor, fontSize: fontSize),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final ButtonStyleId style = context.theme.controls.buttonStyle;
+    final bool minimal = style == ButtonStyleId.minimalism;
+    final bool plain = minimal || style == ButtonStyleId.studio;
+    final FontSize size = minimal ? FontSize.xs : FontSize.sm;
+    final FontFamily? family = plain ? FontFamily.mono : null;
+    final Text name = Text(
+      label,
+      size: size,
+      family: family,
+      color: TextColor.muted,
+      style: TextStyle(color: labelColor, fontSize: fontSize),
+    );
+    final Text figure = Text(
+      value,
+      size: size,
+      family: family,
+      weight: plain && !highlight ? FontWeight.w400 : FontWeight.w600,
+      color: highlight ? TextColor.accent : TextColor.primary,
+      style: TextStyle(color: valueColor, fontSize: fontSize),
+    );
+    if (minimal) return LeaderRow(label: name, value: figure);
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [name, figure],
+    );
+  }
+}
+
+/// A label and its value at both ends of a line, joined by a dotted leader.
+class LeaderRow extends Widget {
+  final Text label, value;
+  const LeaderRow({required this.label, required this.value, super.key});
 }
 
 /// Read-only grids with plain text size their columns to their contents.
@@ -487,7 +551,7 @@ class TableLayout {
       !cell.muted &&
       cell.selectable;
 
-  ButtonStyleId get style => theme.controls!.buttonStyle!;
+  ButtonStyleId get style => theme.controls.buttonStyle;
   ThemePalette get colors => theme.colors.roles!;
   bool get ascii => style == ButtonStyleId.ascii;
   bool get classic => style == ButtonStyleId.win95;
@@ -496,89 +560,144 @@ class TableLayout {
   bool get neon => style == ButtonStyleId.neon;
   bool get comic => style == ButtonStyleId.neucomic;
   bool get brutal => style == ButtonStyleId.neubrutalism;
+  bool get arcane => style == ButtonStyleId.arcane;
+  bool get studio => style == ButtonStyleId.studio;
   bool get expanded => minimal || shadcn;
   bool get dark => colors.isDark;
-  double get frame => brutal
-      ? 3
-      : expanded
-      ? 1
-      : 0;
-  double get corner => shadcn ? theme.radius : 0;
-  double get shadow => brutal ? (dark ? 3 : 5) : 0;
-  int get edge => brutal
-      ? (dark ? 0xff080808 : 0xff000000)
-      : classic
-      ? (dark ? 0xff1c1c1c : 0xff808080)
-      : comic
-      ? (dark ? 0xff50545a : 0xffd2d2d2)
-      : theme.borderColor;
-  int get light => dark ? 0xff8e8e8e : 0xffffffff;
-  int get mid => dark ? 0xff646464 : 0xffdfdfdf;
-  int get background => classic
-      ? (dark ? 0xff242424 : 0xffffffff)
-      : brutal
-      ? colors.card
-      : 0;
-  int get headerFill => brutal
-      ? colors.primary
-      : classic
-      ? (dark ? 0xff3a3a3a : 0xffc0c0c0)
-      : comic
-      ? colors.card
-      : minimal
-      ? colors.muted
-      : 0;
-  int get headerInk => ascii
-      ? colors.primary
-      : brutal
-      ? colors.primaryForeground
-      : colors.foreground;
-  int get headerEdge => comic ? (dark ? 0xff111315 : 0xff171717) : edge;
-  double get headerRule => brutal
-      ? 3
-      : comic
-      ? 2
-      : expanded
-      ? 1
-      : 0;
-  double get rowRule => brutal
-      ? 2
-      : comic || expanded || classic
-      ? 1
-      : 0;
-  double get typeSize => ascii || classic || neon ? 16 : 14;
-  double get line => comic
-      ? 1.5
-      : brutal
-      ? 1.7
-      : 1.6;
-  double get tracking => minimal
-      ? .66
-      : brutal
-      ? .52
-      : 0;
-  String get headerFont => minimal ? 'Hack' : theme.font;
-  double get horizontal => expanded || classic
-      ? 8
-      : comic
-      ? 16
-      : data
-      ? 20
-      : 24;
-  double get vertical => expanded
-      ? 8
-      : classic
-      ? 2
-      : comic || data
-      ? 14
-      : 16;
+
+  /// The grid hangs from an ink rule and closes with a hairline.
+  bool get ruled => minimal;
+  double get frame => switch (style) {
+    ButtonStyleId.neon => 1,
+    ButtonStyleId.shadcn => 1,
+    ButtonStyleId.neucomic => 3,
+    ButtonStyleId.neubrutalism => 3,
+    ButtonStyleId.arcane || ButtonStyleId.studio => theme.borderWidth,
+    _ => 0,
+  };
+
+  /// Whether every other row of any table is filled. Studio reads long lists
+  /// that way, the other families only where the table [asked] for it.
+  static bool stripes(ArcaneTheme theme, {bool asked = false}) =>
+      asked || Skin.covers(theme) && Skin(theme).studio;
+
+  /// Fill of a body row, 0 for the plain [background].
+  int fill(int row) =>
+      row.isOdd && stripes(theme) ? colors.backgroundTertiary : 0;
+  double get corner => shadcn || neon || arcane || studio ? theme.radius : 0;
+  double get shadow => brutal ? 5 : 0;
+  int get edge => switch (style) {
+    ButtonStyleId.win95 => edges.shade,
+    ButtonStyleId.neucomic => ComicPrint(colors).rule,
+    _ => theme.borderColor,
+  };
+  ClassicEdges get edges => ClassicEdges.of(colors);
+  int get background => switch (style) {
+    ButtonStyleId.win95 => colors.input,
+    ButtonStyleId.arcane ||
+    ButtonStyleId.neon ||
+    ButtonStyleId.neucomic ||
+    ButtonStyleId.neubrutalism => colors.card,
+    ButtonStyleId.studio => colors.background,
+    _ => 0,
+  };
+  int get headerFill => switch (style) {
+    ButtonStyleId.win95 || ButtonStyleId.studio => colors.card,
+    ButtonStyleId.neucomic => colors.border,
+    ButtonStyleId.neubrutalism => colors.primary,
+    ButtonStyleId.arcane => colors.muted,
+    ButtonStyleId.neon => colors.secondary,
+    _ => 0,
+  };
+  int get headerInk => switch (style) {
+    ButtonStyleId.ascii => colors.primary,
+    ButtonStyleId.neucomic => colors.card,
+    ButtonStyleId.neubrutalism => colors.primaryForeground,
+    ButtonStyleId.neon ||
+    ButtonStyleId.minimalism ||
+    ButtonStyleId.studio => colors.mutedForeground,
+    _ => colors.foreground,
+  };
+  int get headerEdge => switch (style) {
+    ButtonStyleId.knowledgeBase => colors.foreground,
+    ButtonStyleId.minimalism => colors.input,
+    _ => edge,
+  };
+  double get headerRule => switch (style) {
+    ButtonStyleId.minimalism => 1,
+    ButtonStyleId.shadcn => 1,
+    ButtonStyleId.neon => 1,
+    ButtonStyleId.neubrutalism => 3,
+    ButtonStyleId.knowledgeBase => 1,
+    ButtonStyleId.arcane => 1,
+    ButtonStyleId.studio => 1,
+    _ => 0,
+  };
+  bool get book => style == ButtonStyleId.knowledgeBase;
+
+  /// Weight of the rules that open and close a printed table.
+  double get closingRule => book ? 2 : 0;
+  double get rowRule => switch (style) {
+    ButtonStyleId.ascii => 0,
+    ButtonStyleId.neubrutalism => 2,
+    _ => 1,
+  };
+  double get typeSize => switch (style) {
+    ButtonStyleId.ascii => 16,
+    ButtonStyleId.win95 => 14,
+    ButtonStyleId.neucomic => 15,
+    ButtonStyleId.knowledgeBase => 15,
+    ButtonStyleId.arcane || ButtonStyleId.studio => theme.controls.fontSize,
+    _ => 14,
+  };
+  double get line => switch (style) {
+    ButtonStyleId.neucomic => 1.5,
+    ButtonStyleId.neubrutalism => 1.5,
+    ButtonStyleId.knowledgeBase => 1.5,
+    ButtonStyleId.win95 => 16 / 14,
+    ButtonStyleId.arcane => 1.5,
+    ButtonStyleId.studio => Skin(theme).denseLeading,
+    _ => 1.6,
+  };
+  double get tracking => switch (style) {
+    ButtonStyleId.minimalism => .66,
+    ButtonStyleId.knowledgeBase => .4,
+    ButtonStyleId.neon => .44,
+    _ => 0,
+  };
+  String get headerFont => minimal || comic || brutal
+      ? theme.typefaces.controlOrSans
+      : neon
+      ? theme.typefaces.mono
+      : theme.typefaces.sans;
+  double get horizontal => switch (style) {
+    ButtonStyleId.minimalism => 8,
+    ButtonStyleId.win95 => 6,
+    ButtonStyleId.shadcn => 8,
+    ButtonStyleId.neon => 12,
+    ButtonStyleId.neucomic => 16,
+    ButtonStyleId.knowledgeBase => 10,
+    ButtonStyleId.arcane || ButtonStyleId.studio => theme.controls.paddingX,
+    _ => data ? 20 : 24,
+  };
+  double get vertical => switch (style) {
+    ButtonStyleId.minimalism => 8,
+    ButtonStyleId.win95 => 4,
+    ButtonStyleId.shadcn => 8,
+    ButtonStyleId.neon => 10,
+    ButtonStyleId.neucomic => 12,
+    ButtonStyleId.knowledgeBase => 8,
+    ButtonStyleId.arcane => theme.controls.paddingX * .75,
+    // A row and its rule take the height of a control.
+    ButtonStyleId.studio => math.max(
+      2,
+      (face.rowHeight - rowRule - Skin(theme).denseLine) / 2,
+    ),
+    _ => data ? 14 : 16,
+  };
   double left(bool header, int column) =>
       ascii && column > 0 ? 24 : right(header);
-  double right(bool header) => header && ascii
-      ? 12
-      : header && neon
-      ? 0
-      : horizontal;
+  double right(bool header) => header && ascii ? 12 : horizontal;
   double top(bool header) => header && ascii
       ? 9.6
       : header && (expanded || neon)
@@ -586,6 +705,6 @@ class TableLayout {
       : vertical;
   double bottom(bool header) => header && ascii ? 20 : top(header);
   String value(int row, int col) => row < 0
-      ? (minimal || brutal ? headers[col].toUpperCase() : headers[col])
+      ? (minimal || neon ? headers[col].toUpperCase() : headers[col])
       : (rows[row][col] as Text).data;
 }

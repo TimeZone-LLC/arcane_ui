@@ -3,7 +3,11 @@ import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui/src/indicators.dart';
 import 'package:arcane_ui/src/otp.dart';
+import 'package:arcane_ui/src/overlay.dart' show ArcaneDatePicker;
 import 'package:arcane_ui/src/selection.dart';
+import 'package:arcane_ui/src/structure.dart';
+import 'package:arcane_ui/src/time.dart' show ArcaneTimePicker;
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 enum FieldLegendVariant { legend, label }
 
@@ -38,24 +42,55 @@ class ArcaneFieldLegend extends Widget {
     this.variant = FieldLegendVariant.legend,
     super.key,
   });
-}
 
-class ArcaneFieldSeparator extends StatelessWidget {
-  final String? text;
-  const ArcaneFieldSeparator({this.text, super.key});
-  @override
-  Widget build(BuildContext context) {
-    final line = Container(height: 1, color: Color(context.theme.colors.muted));
-    if (text == null || text!.trim().isEmpty) return line;
-    return Row(
-      spacing: 8,
-      children: [
-        Expanded(child: line),
-        Flexible(flex: 3, child: Text(text!)),
-        Expanded(child: line),
-      ],
+  /// Studio names the group like a part of a form, the others like a label.
+  ({double size, int weight}) lettering(ArcaneTheme theme) {
+    final bool title = variant == FieldLegendVariant.legend;
+    if (title && theme.controls.buttonStyle == ButtonStyleId.studio) {
+      return (size: theme.headingSize, weight: 600);
+    }
+    return (
+      size: title ? theme.bodySize * 1.125 : theme.bodySize,
+      weight: theme.fieldFace(ButtonSize.md)?.formLabelWeight ?? 600,
     );
   }
+}
+
+class ArcaneFieldSeparator extends ArcaneSeparator {
+  const ArcaneFieldSeparator({String? text, super.key}) : super(label: text);
+
+  /// Neon sets the name of a group of fields like the text around it, and so
+  /// does ShadCN in high contrast.
+  @override
+  TextStyle? labelStyle(ArcaneTheme theme) {
+    final TextStyle? style = super.labelStyle(theme);
+    return switch (theme.controls.buttonStyle) {
+      ButtonStyleId.neon => style?.copyWith(
+        fontSize: 16,
+        color: Color(theme.colors.ink),
+      ),
+      ButtonStyleId.shadcn => style?.copyWith(
+        fontSize:
+            theme.bodySize *
+            (theme.colors.roles == null ? 1 : FontSize.xs.scale),
+      ),
+      _ => style,
+    };
+  }
+
+  /// Minimalism and Arcane set a line without a name in the muted ink.
+  @override
+  int ruleColor(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+    ButtonStyleId.minimalism ||
+    ButtonStyleId.arcane when caption?.isEmpty ?? true => theme.colors.muted,
+    _ => super.ruleColor(theme),
+  };
+
+  @override
+  double labelGap(ArcaneTheme theme) =>
+      theme.controls.buttonStyle == ButtonStyleId.shadcn
+      ? 8
+      : super.labelGap(theme);
 }
 
 enum FieldOrientation { vertical, horizontal, responsive }
@@ -160,8 +195,16 @@ class ArcaneFormField extends Widget {
           continue;
         }
         switch (item) {
-          case ArcaneOtpInput():
+          case ArcaneOtpInput() || DatePicker():
             return (widget: item, id: null);
+          case ArcaneCombobox(triggerId: final String id):
+            return (widget: item, id: id);
+          case ArcaneCombobox(:final String? id) ||
+              Selector(:final String? id) ||
+              ArcaneSelectDialog(:final String? id) ||
+              ArcaneDatePicker(:final String? id) ||
+              ArcaneTimePicker(:final String? id):
+            return (widget: item, id: ChoiceTrigger.idFor(id));
           case ArcaneToggleSwitch(inputId: final id) ||
               ArcaneCheckbox(:final id) ||
               Checkbox(:final id) ||
@@ -211,12 +254,34 @@ class ArcaneFormField extends Widget {
 
     collect(children);
     final label = children.whereType<ArcaneFieldLabel>().firstOrNull;
-    final content = ArcaneFieldContent(
+    // A mark without a label of its own stands beside its text.
+    final Widget? mark =
+        label == null && orientation == FieldOrientation.horizontal
+        ? switch (control?.widget) {
+            final Widget item
+                when (item is ArcaneToggleSwitch ||
+                        item is ArcaneCheckbox ||
+                        item is Checkbox) &&
+                    children.contains(item) =>
+              item,
+            _ => null,
+          }
+        : null;
+    final Widget rest = ArcaneFieldContent(
       children: [
-        for (final item in children)
-          if (!identical(item, label)) item,
+        for (final Widget item in children)
+          if (!identical(item, label) && !identical(item, mark)) item,
       ],
     );
+    final Widget content = mark != null && children.length > 1
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: identical(children.first, mark)
+                ? [mark, Expanded(child: rest)]
+                : [Expanded(child: rest), mark],
+          )
+        : mark ?? rest;
     return ArcaneFieldScope._(
       control: control?.widget,
       identifier: identifier,
@@ -225,8 +290,24 @@ class ArcaneFormField extends Widget {
       disabled: disabled,
       label: label,
       hint: hints.isEmpty ? null : hints.join('\n'),
+      leads:
+          mark != null &&
+          children.length > 1 &&
+          identical(children.first, mark),
       ids: ids,
-      child: FieldLayout(orientation, labelWidth, label, content),
+      child: FieldLayout(
+        orientation,
+        labelWidth,
+        label,
+        content,
+        baseline: switch (control?.widget) {
+          ArcaneToggleSwitch(:final String? label) ||
+          ArcaneCheckbox(:final String? label) ||
+          Checkbox(:final String? label) => label?.isNotEmpty ?? false,
+          ArcaneCalendar() || ArcaneSlider() => false,
+          _ => true,
+        },
+      ),
     );
   }
 }
@@ -248,12 +329,19 @@ class ArcaneFieldScope extends InheritedWidget {
       ? '$controlId-label'
       : null;
 
-  /// Associate just the generated primitive with its field. A trailing
-  /// action or a button inside a group must keep its own identity.
-  static Widget bind(BuildContext context, Widget owner, Widget child) {
-    final scope = maybeOf(context);
-    if (scope == null || !identical(scope.control, owner)) return child;
-    return _FieldPrimitive(scope, child);
+  /// Associate just the generated [primitive], or else all of [child], with
+  /// its field. A trailing action or a button inside a group must keep its
+  /// own identity.
+  static Widget bind(
+    BuildContext context,
+    Widget owner,
+    Widget child, {
+    Widget? primitive,
+  }) {
+    final ArcaneFieldScope? scope = forControl(context, owner);
+    return scope == null
+        ? child
+        : _FieldPrimitive(scope, primitive ?? child, child);
   }
 
   static ArcaneFieldScope? forControl(BuildContext context, Widget widget) {
@@ -265,7 +353,8 @@ class ArcaneFieldScope extends InheritedWidget {
     }
     final target = context
         .dependOnInheritedWidgetOfExactType<_FieldPrimitive>();
-    return identical(target?.scope, scope) && identical(target?.child, widget)
+    return identical(target?.scope, scope) &&
+            identical(target?.primitive, widget)
         ? scope
         : null;
   }
@@ -273,6 +362,9 @@ class ArcaneFieldScope extends InheritedWidget {
   final bool invalid, disabled;
   final ArcaneFieldLabel? label;
   final String? hint;
+
+  /// Whether the control is a bare mark with its title and note after it.
+  final bool leads;
   final Map<Widget, String> _ids;
   const ArcaneFieldScope._({
     required this.control,
@@ -282,6 +374,7 @@ class ArcaneFieldScope extends InheritedWidget {
     required this.disabled,
     required this.label,
     required this.hint,
+    required this.leads,
     required this._ids,
     required super.child,
   });
@@ -296,22 +389,29 @@ class ArcaneFieldScope extends InheritedWidget {
 
 class _FieldPrimitive extends InheritedWidget {
   final ArcaneFieldScope scope;
-  const _FieldPrimitive(this.scope, Widget child) : super(child: child);
+  final Widget primitive;
+  const _FieldPrimitive(this.scope, this.primitive, Widget child)
+    : super(child: child);
 
   @override
   bool updateShouldNotify(_FieldPrimitive oldWidget) =>
-      scope != oldWidget.scope || child != oldWidget.child;
+      scope != oldWidget.scope || primitive != oldWidget.primitive;
 }
 
 class FieldLayout extends Widget {
   final FieldOrientation orientation;
   final double? labelWidth;
   final ArcaneFieldLabel? label;
-  final ArcaneFieldContent content;
+  final Widget content;
+
+  /// The label beside a control shares its first line of text. A mark, a
+  /// month and a rail have no such line.
+  final bool baseline;
   const FieldLayout(
     this.orientation,
     this.labelWidth,
     this.label,
-    this.content,
-  );
+    this.content, {
+    required this.baseline,
+  });
 }

@@ -1,7 +1,12 @@
 import 'dart:math';
 
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/src/ascii_panel.dart';
+import 'package:arcane_ui/src/bevel.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 enum SlotCounterSize {
   xs(FontSize.xs),
@@ -142,13 +147,42 @@ class ArcaneSlotCounter extends Widget {
     '${prefix ?? ""}${format(value)}${suffix ?? ""}',
   ].join(' ');
 
-  Widget display(int value) {
-    final family = monospace ? FontFamily.mono : FontFamily.sans;
+  Widget display(int value, ArcaneTheme theme) {
+    final String figures = format(value);
+    final bool comic = ComicPrint.of(theme) != null;
+    final bool classic = Skin.covers(theme) && Skin(theme).classic;
+    // The digits of a book and of Shadcn keep their place in the text face,
+    // which has tabular ones.
+    final bool plain = theme.controls.buttonStyle == ButtonStyleId.shadcn;
+    final bool printed =
+        theme.controls.buttonStyle == ButtonStyleId.knowledgeBase;
+    final FontFamily family = monospace && !plain && !printed && !comic
+        ? FontFamily.mono
+        : FontFamily.sans;
+    // The pixel face only grows by doubling. Its regular weight keeps the
+    // digits open at that size.
+    final bool doubled = classic && valueSize.size.scale >= FontSize.xl.scale;
     Text affix(String text) => Text(
       text,
       family: family,
       size: affixSize.size,
       color: affixColor.ink,
+      selectable: false,
+    );
+    Text reading(String text, {LineHeight? lineHeight}) => Text(
+      text,
+      family: family,
+      size: doubled ? FontSize.xl3 : valueSize.size,
+      color: valueColor.ink,
+      weight: !valueBold || doubled
+          ? FontWeight.normal
+          : printed || theme.controls.buttonStyle == ButtonStyleId.studio
+          ? FontWeight.w600
+          : FontWeight.bold,
+      lineHeight: lineHeight,
+      style: plain || printed && monospace
+          ? const TextStyle(tabularFigures: true)
+          : null,
       selectable: false,
     );
     return Column(
@@ -161,19 +195,72 @@ class ArcaneSlotCounter extends Widget {
           spacing: 4,
           children: [
             if (prefix != null) affix(prefix!),
-            Text(
-              format(value),
-              family: family,
-              size: valueSize.size,
-              color: valueColor.ink,
-              weight: valueBold ? FontWeight.bold : FontWeight.normal,
-              selectable: false,
-            ),
+            if (Skin.slabs(theme))
+              // Neubrutalism frames every digit by itself.
+              Wrap(
+                spacing: 4,
+                runSpacing: 4,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final String digit in figures.split(''))
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Color(theme.colors.surface),
+                        border: Border.all(
+                          color: Color(theme.borderColor),
+                          width: Skin.rule(theme),
+                        ),
+                      ),
+                      child: reading(digit, lineHeight: LineHeight.normal),
+                    ),
+                ],
+              )
+            else if (classic)
+              readout(
+                theme.colors.roles!,
+                reading(figures, lineHeight: LineHeight.none),
+              )
+            else if (comic)
+              _lettered(figures, theme)
+            else
+              reading(figures),
             if (suffix != null) affix(suffix!),
           ],
         ),
         if (label != null)
           Text(label!, size: labelSize.size, color: labelColor.ink),
+      ],
+    );
+  }
+
+  /// The comic figures differ in width. Each one keeps a cell of its own, or
+  /// the value would shake while it spins.
+  Widget _lettered(String figures, ArcaneTheme theme) {
+    final double size = theme.bodySize * valueSize.size.scale * 1.2;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final String figure in figures.split(''))
+          SizedBox(
+            width: size * .62,
+            child: Text(
+              figure,
+              color: valueColor.ink,
+              textAlign: TextAlign.center,
+              softWrap: false,
+              selectable: false,
+              style: TextStyle(
+                fontFamily: theme.typefaces.controlOrSans,
+                fontSize: size,
+                height: 1.2,
+                fontWeight: valueBold ? FontWeight.bold : null,
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -265,14 +352,45 @@ class ArcaneSlotCounterCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = context.theme;
+    final fill = showBackground ? Color(theme.colors.surface) : null;
+    if (showBorder && Skin.covers(theme) && Skin(theme).ascii) {
+      return asciiPanel(
+        theme,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [counter],
+        ),
+      );
+    }
+    if (showBorder && Skin.covers(theme) && Skin(theme).classic) {
+      return beveled(
+        theme.colors.roles!,
+        Bevel.band,
+        padding: EdgeInsets.all(padding),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [counter]),
+      );
+    }
     return Container(
       padding: EdgeInsets.all(padding),
-      decoration: BoxDecoration(
-        color: showBackground ? Color(theme.colors.surface) : null,
-        borderRadius: Radius.sm,
-        border: showBorder ? Border.all(color: Color(theme.borderColor)) : null,
+      decoration:
+          (showBorder ? comicPanel(theme, fill: fill?.value ?? 0) : null) ??
+          BoxDecoration(
+            color: fill,
+            borderRadius: Radius.sm,
+            border: !showBorder
+                ? null
+                : Skin.covers(theme)
+                ? Skin(theme).panelBorder(theme.borderColor)
+                : Border.all(color: Color(theme.borderColor)),
+          ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: theme.controls.buttonStyle == ButtonStyleId.shadcn
+            ? CrossAxisAlignment.start
+            : CrossAxisAlignment.center,
+        children: [counter],
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [counter]),
     );
   }
 }

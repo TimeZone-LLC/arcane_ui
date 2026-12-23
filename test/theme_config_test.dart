@@ -152,7 +152,14 @@ void main() {
     expect(reduced.controlHeight(ButtonSize.md), 50);
     expect(reduced.controlHeight(ButtonSize.iconLg), 60);
     expect(sheet.entrance(theme), theme.motion!.slower);
-    expect(sheet.entrance(ArcaneTheme.shadcn), MotionTiming.none);
+    expect(
+      sheet.entrance(ArcaneTheme.shadcn),
+      ArcaneTheme.shadcn.motion!.slower,
+    );
+    expect(
+      sheet.entrance(const ArcaneTheme('Still', columns: columns)),
+      MotionTiming.none,
+    );
     expect(reduced.transitions.timings, everyElement(MotionTiming.none));
     expect(sheet.entrance(reduced), MotionTiming.none);
     expect(validateThemes([theme]), isEmpty);
@@ -192,7 +199,7 @@ void main() {
     for (final config in const [
       ControlConfig(heightSm: 50),
       ControlConfig(heightLg: 30),
-      ControlConfig(fontSize: 13),
+      ControlConfig(fontSize: 12),
       ControlConfig(labelGap: double.nan),
       ControlConfig(paddingX: 145),
     ]) {

@@ -136,6 +136,14 @@ enum Transition {
   /// property to animate and can disable nonessential motion for this theme.
   MotionTiming resolve(ArcaneTheme theme) {
     if (theme.reducedMotion || this == none) return MotionTiming.none;
+    if (theme.motion case final MotionConfig motion
+        when theme.controls.buttonStyle == ButtonStyleId.studio) {
+      return switch (this) {
+        fast || allFast => motion.fast,
+        slow || allSlow || bounce => motion.slow,
+        _ => motion.base,
+      };
+    }
     return switch (this) {
       fast || allFast => const MotionTiming(Duration(milliseconds: 150)),
       slow || allSlow => const MotionTiming(Duration(milliseconds: 300)),
@@ -155,7 +163,11 @@ enum Elevation {
 
   /// Resolve depth with the theme's shadow color and edge treatment.
   BoxShadow? resolve(ArcaneTheme theme) {
-    if (this == none || theme.surfaceStyle == SurfaceStyle.plain) return null;
+    if (this == none ||
+        theme.surfaceStyle == SurfaceStyle.plain ||
+        theme.controls.buttonStyle == ButtonStyleId.studio) {
+      return null;
+    }
     final depth = switch (this) {
       none => 0.0,
       xs => 1.0,

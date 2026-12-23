@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/src/ascii_panel.dart';
 import 'package:arcane_ui/src/browsing.dart';
 import 'package:arcane_ui/src/components.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
@@ -111,31 +114,59 @@ class ArcaneScrollRail extends StatelessWidget {
          key: key,
        );
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: position == ScrollRailPosition.left
-        ? Alignment.topLeft
-        : Alignment.topRight,
-    child: Container(
-      width: width ?? size.pixels,
-      margin: EdgeInsets.only(top: topOffset, bottom: bottomOffset),
-      decoration: BoxDecoration(
-        color: background ?? Color(context.theme.colors.surface),
-        border: showBorder
-            ? Border.all(color: Color(context.theme.borderColor))
-            : null,
+  Widget build(BuildContext context) {
+    final ArcaneTheme theme = context.theme;
+    final Skin? skin = Skin.covers(theme) ? Skin(theme) : null;
+    final bool drawn = showBorder && skin?.ascii == true;
+    final bool rows = skin?.shadcn == true || skin?.studio == true;
+    final Color fill = background ?? Color(theme.colors.surface);
+    final Widget list = ArcaneScrollArea(
+      label: label,
+      // The frame already stands a cell clear of the rows.
+      padding: drawn ? const EdgeInsets.only(right: 8) : padding,
+      height: drawn ? math.max(64, height - 32) : height,
+      scrollPersistenceId: scrollPersistenceId,
+      scrollbar: customScrollbar
+          ? ScrollbarVisibility.hover
+          : ScrollbarVisibility.auto_,
+      child: Collection(
+        gap: drawn
+            ? 0
+            : rows
+            ? 2
+            : 8,
+        children: children,
       ),
-      child: ArcaneScrollArea(
-        label: label,
-        padding: padding,
-        height: height,
-        scrollPersistenceId: scrollPersistenceId,
-        scrollbar: customScrollbar
-            ? ScrollbarVisibility.hover
-            : ScrollbarVisibility.auto_,
-        child: Collection(gap: 8, children: children),
+    );
+    return Align(
+      alignment: position == ScrollRailPosition.left
+          ? Alignment.topLeft
+          : Alignment.topRight,
+      child: Container(
+        width: width ?? size.pixels,
+        margin: EdgeInsets.only(top: topOffset, bottom: bottomOffset),
+        // The scroll area of a Win95 rail draws the well around it.
+        decoration: skin?.classic == true
+            ? null
+            : (showBorder ? comicPanel(theme, fill: fill.value) : null) ??
+                  BoxDecoration(
+                    color: fill,
+                    border: !showBorder || drawn
+                        ? null
+                        : skin?.panelBorder(theme.borderColor) ??
+                              Border.all(color: Color(theme.borderColor)),
+                    borderRadius:
+                        theme.controls.buttonStyle == ButtonStyleId.arcane ||
+                            showBorder && rows
+                        ? Radius.md
+                        : null,
+                  ),
+        child: drawn
+            ? asciiPanel(theme, list, horizontal: 14, vertical: 16)
+            : list,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Ordinary rail content gets its own scroll viewport. An existing

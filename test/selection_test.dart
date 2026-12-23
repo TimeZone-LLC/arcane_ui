@@ -1,5 +1,8 @@
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/picker_face.dart';
 import 'package:test/test.dart';
+
+import 'nested.dart';
 
 void main() {
   test('external choices enforce limits, preserve typed values and ignore old searches', () {
@@ -40,7 +43,7 @@ void main() {
     );
     final binding = StateBinding(picker(), ctx, (change) => change());
     addTearDown(binding.dispose);
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
     ArcaneDialog dialog() => view().children.last as ArcaneDialog;
     final checks = dialog().children!.whereType<Checkbox>().toList();
     expect(checks.first.value, isTrue);
@@ -54,7 +57,7 @@ void main() {
     expect(choice.pressed, isTrue);
     choice.onPressed!();
     expect(dialog().isOpen, isTrue);
-    (view().children[1] as Button).onPressed!();
+    (view().children.first as ChoiceTrigger).face!.clear!();
     binding.update(picker(query: 'late', loading: true));
     expect(dialog().children!.whereType<Text>().single.data, 'Loading...');
     binding.update(picker(query: 'none'));
@@ -174,14 +177,17 @@ void main() {
       notify: (_) {},
     );
     final changes = <int>[];
-    Wrap render(List<int?> pages) => ArcanePagination(
-      currentPage: 2,
-      totalPages: 3,
-      variant: PaginationStyle.simple,
-      pageNumbers: pages,
-      showPageCount: true,
-      onPageChange: changes.add,
-    ).build(ctx) as Wrap;
+    Wrap render(List<int?> pages) => nested(
+      ArcanePagination(
+        currentPage: 2,
+        totalPages: 3,
+        variant: PaginationStyle.simple,
+        pageNumbers: pages,
+        showPageCount: true,
+        onPageChange: changes.add,
+      ).build(ctx),
+      ctx,
+    ).whereType<Wrap>().first;
     final bar = render([0, 2, null, 3, 5]);
     final buttons = bar.children.whereType<PageButton>().toList();
     expect(buttons.map((b) => b.label), [
@@ -200,10 +206,18 @@ void main() {
       '2',
       '5',
     ]);
-    expect(bar.children.whereType<Text>().map((t) => t.data), [
-      '…',
-      'Page 2 of 3',
-    ]);
+    final gap = nested(bar.children.whereType<SizedBox>().single, ctx);
+    expect(gap.whereType<ArcaneGlyph>(), hasLength(1));
+    expect(
+      <IconData>[
+        ArcaneIcon.chevronLeft,
+        ArcaneIcon.chevronsRight,
+        ArcaneIcon.chevronDown,
+        ArcaneIcon.check,
+      ].map((IconData mark) => mark().directional),
+      <bool>[true, true, false, false],
+    );
+    expect(bar.children.whereType<Text>().single.data, 'Page 2 of 3');
     buttons[4].onPressed!();
     expect(changes, [3]);
     final empty = render([]);
@@ -235,12 +249,43 @@ void main() {
       (pager.showFirstLast, pager.showPageCount, pager.siblingCount),
       (false, true, 0),
     );
-    final buttons = (pager.build(ctx) as Wrap).children.whereType<Button>();
+    final buttons = nested(pager.build(ctx), ctx).whereType<Button>().toList();
     expect(buttons.map((b) => b.label), ['← Previous', 'Next →']);
     expect(buttons.first.enabled, isFalse);
     expect(buttons.last.size, ButtonSize.lg);
     buttons.last.onPressed!();
     expect(changes, [2]);
+  });
+
+  test('simple pagination never leaves one step on a line of its own', () {
+    List<String> flat(Widget widget) => switch (widget) {
+      Button(:final String label) => <String>[label],
+      Text(:final String data) => <String>[data],
+      Column(:final List<Widget> children) => <String>[
+        for (final Widget child in children) flat(child).join(' | '),
+      ],
+      Wrap(:final List<Widget> children) => children.expand(flat).toList(),
+      _ => <String>[],
+    };
+    for (final ArcaneTheme theme in <ArcaneTheme>[
+      ...ArcaneTheme.presets,
+      ArcaneTheme.arcane.preferences(highContrast: true),
+    ]) {
+      List<String> pages(double width, {double textScale = 1}) => flat(
+        built(
+          const ArcanePagination.simple(currentPage: 4, totalPages: 12),
+          theme,
+        ).whereType<LayoutBuilder>().single.builder(
+          themed(theme),
+          BoxConstraints(maxWidth: width, textScale: textScale),
+        ),
+      );
+      const List<String> one = <String>['← Previous', 'Page 4 of 12', 'Next →'];
+      const List<String> two = <String>['← Previous | Next →', 'Page 4 of 12'];
+      expect(pages(358), one, reason: theme.name);
+      expect(pages(358, textScale: 2), two, reason: '${theme.name} at 200%');
+      expect(pages(200), two, reason: '${theme.name} at 200px');
+    }
   });
 
   test(
@@ -372,7 +417,7 @@ void main() {
       (change) => change(),
     );
     addTearDown(binding.dispose);
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
     void open() =>
         view().children.whereType<ChoiceTrigger>().single.onPressed!();
     ArcaneDialog dialog() => view().children.whereType<ArcaneDialog>().single;
@@ -401,7 +446,7 @@ void main() {
     );
     final binding = StateBinding(picker(1), context, (change) => change());
     addTearDown(binding.dispose);
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
     ArcaneDialog dialog() => view().children.whereType<ArcaneDialog>().single;
     view().children.whereType<ChoiceTrigger>().single.onPressed!();
     final prior = dialog().children!.whereType<Button>().single;
@@ -428,7 +473,7 @@ void main() {
     );
     final binding = StateBinding(picker(''), context, (change) => change());
     addTearDown(binding.dispose);
-    Collection view() => binding.build() as Collection;
+    PickerControl view() => binding.build() as PickerControl;
     ArcaneDialog dialog() => view().children.whereType<ArcaneDialog>().single;
     Iterable<Button> rows() => dialog().children!.whereType<Button>();
     void open() =>
@@ -472,7 +517,7 @@ void main() {
           );
       final binding = StateBinding(picker(''), context, (change) => change());
       addTearDown(binding.dispose);
-      ArcaneDialog dialog() => (binding.build() as Collection).children
+      ArcaneDialog dialog() => (binding.build() as PickerControl).children
           .whereType<ArcaneDialog>()
           .single;
       TextInput input() => dialog().children!.whereType<TextInput>().single;
@@ -516,7 +561,7 @@ void main() {
       ).build(context) as ArcaneCombobox<int>;
       final binding = StateBinding(picker(), context, (change) => change());
       addTearDown(binding.dispose);
-      Collection view() => binding.build() as Collection;
+      PickerControl view() => binding.build() as PickerControl;
       ChoiceTrigger trigger() =>
           view().children.whereType<ChoiceTrigger>().single;
       ArcaneDialog dialog() => view().children.whereType<ArcaneDialog>().single;
@@ -524,6 +569,7 @@ void main() {
       TextInput search() => dialog().children!.whereType<TextInput>().single;
       expect(trigger().id, 'stage-trigger');
       expect(trigger().label, 'Choose a stage');
+      expect(trigger().empty, isTrue);
       trigger().onPressed!();
       expect(dialog().id, 'stage');
       expect(trigger().expanded, isTrue);
@@ -537,22 +583,23 @@ void main() {
       expect(trigger().expanded, isFalse);
       expect(trigger().label, 'Choose a stage');
       binding.update(picker(selected: 12));
-      final clear = view().children.whereType<Button>().last;
-      expect(clear.label, 'Clear');
-      expect(clear.accessibleName, 'Clear Stage');
+      expect(trigger().empty, isFalse);
+      final clear = trigger().face!.clear!;
+      expect(trigger().face!.clearLabel, 'Clear Stage');
+      expect(view().children.whereType<Button>(), hasLength(1));
       trigger().onPressed!();
       expect(search().value, '');
       expect(options().map((b) => b.pressed), [false, true, false]);
       final oldChoice = options().first;
       dialog().onClose!();
-      clear.onPressed!();
+      clear();
       expect(changes, [12, null]);
       expect(trigger().label, 'Review');
       binding.update(picker(selected: 11, clear: false));
-      expect(view().children.whereType<Button>(), hasLength(1));
+      expect(trigger().face!.clear, isNull);
       trigger().onPressed!();
       oldChoice.onPressed!();
-      clear.onPressed!();
+      clear();
       expect(trigger().expanded, isTrue);
       binding.update(picker(selected: 11, readOnly: true));
       expect(trigger().expanded, isFalse);
@@ -560,6 +607,37 @@ void main() {
       expect(changes, [12, null]);
     },
   );
+
+  test('a list clears from a button below its field or inside it', () {
+    for (final ArcaneTheme theme in ArcaneTheme.presets) {
+      final List<int?> changes = <int?>[];
+      final StateBinding binding = StateBinding(
+        ArcaneCombobox<int>(
+          label: 'Stage',
+          value: 11,
+          clearable: true,
+          onChanged: changes.add,
+          options: const <ComboboxOption<int>>[
+            ComboboxOption<int>(value: 11, label: 'Review'),
+          ],
+        ),
+        themed(theme),
+        (VoidCallback change) => change(),
+      );
+      addTearDown(binding.dispose);
+      final Iterable<Button> below = (binding.build() as PickerControl).children
+          .whereType<Button>()
+          .where((Button button) => button is! ChoiceTrigger);
+      if (theme == ArcaneTheme.shadcn || theme == ArcaneTheme.studio) {
+        expect(below, isEmpty);
+        continue;
+      }
+      expect(below.single.label, 'Clear', reason: theme.name);
+      expect(below.single.accessibleName, 'Clear Stage');
+      below.single.onPressed!();
+      expect(changes, <int?>[null]);
+    }
+  });
 
   test(
     'simple string menus keep their labels, option values and full width',

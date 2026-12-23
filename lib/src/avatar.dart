@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:arcane_ui/neon_face.dart';
 import 'package:arcane_ui/src/browsing.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 import 'package:characters/characters.dart';
@@ -119,6 +121,30 @@ class ArcaneAvatarBadge extends Widget {
       palette.markerInk(_tone == null ? palette.muted : palette.fill(_tone));
   int ink(Palette palette) =>
       contrastRatio(fill(palette), 0xffffffff) >= 4.5 ? 0xffffffff : 0xff000000;
+
+  /// Outline and fill of the marker. The print families ink a badge that other
+  /// themes cut out of the portrait, and Neubrutalism inks a pure tone.
+  ({int fill, int ink, int edge, double stroke}) look(ArcaneTheme theme) {
+    final colors = theme.colors;
+    if (Skin.slabs(theme)) {
+      final tone =
+          color?.value ?? (_tone == null ? colors.muted : colors.fill(_tone));
+      return (
+        fill: tone,
+        ink: Skin.readable(0xff000000, tone),
+        edge: Skin(theme).keyInk(tone),
+        stroke: 2,
+      );
+    }
+    final double stroke = math.min(2, size / 6);
+    final int? line = ComicPrint.of(theme)?.line;
+    return (
+      fill: fill(colors),
+      ink: ink(colors),
+      edge: line ?? colors.surface,
+      stroke: line == null ? stroke : math.max(1.5, stroke),
+    );
+  }
 }
 
 /// The label names the person or action. Keep the name available when an
@@ -194,24 +220,22 @@ class ArcaneAvatar extends Widget {
        assert(imageUrl == null || imageBytes == null);
 
   double get diameter => size.diameter;
-  double diameterFor(ArcaneTheme theme) =>
-      switch (theme.controls?.buttonStyle) {
-        ButtonStyleId.ascii => const <double>[24, 32, 40, 56, 72][size.index],
-        ButtonStyleId.win95 => 40,
-        ButtonStyleId.neubrutalism || ButtonStyleId.neucomic => const <double>[
-          28,
-          40,
-          48,
-          64,
-          96,
-        ][size.index],
-        _ => diameter,
-      };
+  double diameterFor(ArcaneTheme theme) => switch (theme.controls.buttonStyle) {
+    ButtonStyleId.ascii => const <double>[24, 32, 40, 56, 72][size.index],
+    ButtonStyleId.win95 => const <double>[24, 32, 40, 48, 64][size.index],
+    ButtonStyleId.neubrutalism ||
+    ButtonStyleId.neucomic => const <double>[28, 40, 48, 64, 96][size.index],
+    _ => diameter,
+  };
 
   double radius(ArcaneTheme theme) => switch (shape) {
-    _ when theme.controls?.buttonStyle == ButtonStyleId.win95 => 0,
+    _ when theme.controls.buttonStyle == ButtonStyleId.win95 => 0,
     AvatarShape.circle => diameterFor(theme) / 2,
-    AvatarShape.square => 0,
+    AvatarShape.square => switch (theme.controls.buttonStyle) {
+      ButtonStyleId.shadcn => 4,
+      ButtonStyleId.studio => theme.corners.sm,
+      _ => 0,
+    },
     AvatarShape.rounded => math.min(theme.radius, diameter / 3),
   };
 
@@ -268,46 +292,64 @@ class AvatarFace {
   final ArcaneTheme theme;
   const AvatarFace(this.avatar, this.theme);
 
-  ButtonStyleId? get style => theme.controls?.buttonStyle;
+  ButtonStyleId get style => theme.controls.buttonStyle;
   ThemePalette? get palette => theme.colors.roles;
   bool get ascii => style == ButtonStyleId.ascii;
   bool get classic => style == ButtonStyleId.win95;
   bool get neon => style == ButtonStyleId.neon;
   bool get comic => style == ButtonStyleId.neucomic;
   bool get dark => palette?.isDark == true;
-  bool get intrinsic =>
-      neon &&
-      avatar.imageUrl == null &&
-      avatar.imageBytes == null &&
-      avatar.status == null &&
-      avatar.onTap == null &&
-      avatar.shape == AvatarShape.circle;
-  int get highlight => dark ? 0xff8e8e8e : 0xffffffff;
-  int get shade => dark ? 0xff1c1c1c : 0xff808080;
-  double get shadow => style != ButtonStyleId.neubrutalism
-      ? 0
-      : dark
-      ? 1
-      : 2;
+  bool get brutal => style == ButtonStyleId.neubrutalism;
+  double get shadow => brutal ? 2 : 0;
+  int get shadowInk => (brutal ? palette?.border : null) ?? border;
   bool get bold =>
       style == ButtonStyleId.neubrutalism || style == ButtonStyleId.neucomic;
-  bool get muted =>
-      style == ButtonStyleId.shadcn || style == ButtonStyleId.minimalism;
+  bool get muted => style == ButtonStyleId.shadcn;
+  bool get minimal => style == ButtonStyleId.minimalism;
+  String get font =>
+      minimal ? theme.typefaces.controlOrSans : theme.typefaces.sans;
   double get diameter => avatar.diameterFor(theme);
   double get lineHeight => switch (style) {
     ButtonStyleId.neubrutalism => 1.7,
     ButtonStyleId.neucomic => 1.5,
-    ButtonStyleId.win95 => 1.6,
+    ButtonStyleId.win95 => 16 / 14,
     _ => 1,
   };
 
+  bool get book => style == ButtonStyleId.knowledgeBase;
+  bool get arcane => style == ButtonStyleId.arcane;
+  bool get studio => style == ButtonStyleId.studio;
+
   double get fontSize {
-    if (ascii || classic || neon) return 16;
+    // Two initials and their brackets fill the width of the cell row, or
+    // stay clear of a ring around them.
+    if (ascii) {
+      return diameter *
+          (avatar.borderColor == null ? 1 : .75) /
+          (.61 * (avatar.fallback.characters.length + 2));
+    }
+    if (classic) return crispSize(theme.font, diameter * .5);
     if (bold) return const <double>[10, 14, 16, 22, 32][avatar.size.index];
     return avatar.fallbackFontSize;
   }
 
-  int get weight => ascii || classic || neon
+  /// How far a badge sits from the edge of the portrait. NeuComic centers it on
+  /// the edge of a circle. Bare Ascii initials carry it on the corner of their
+  /// row instead of on an empty square.
+  double badgeInset(ArcaneAvatarBadge badge) {
+    if (comic && avatar.shape == AvatarShape.circle) {
+      return (diameter * (1 - math.sqrt1_2) - badge.size) / 2;
+    }
+    if (ascii &&
+        avatar.borderColor == null &&
+        avatar.imageBytes == null &&
+        (avatar.imageUrl ?? '').isEmpty) {
+      return (diameter - fontSize - badge.size) / 2;
+    }
+    return -2;
+  }
+
+  int get weight => ascii || classic || minimal
       ? 400
       : muted
       ? 500
@@ -315,36 +357,43 @@ class AvatarFace {
   int get ink => switch (palette) {
     final p? when ascii => p.accentForeground,
     final p? when muted => p.mutedForeground,
-    final p? when comic => p.primaryForeground,
+    final p? when comic => p.infoForeground,
     final p? when bold => p.accentForeground,
+    final p? when book => p.primary,
+    final p? when minimal => p.foreground,
+    final p? when arcane => p.inkOn(p.accent),
+    final p? when studio => p.secondaryForeground,
     _ => theme.colors.ink,
   };
   int get fill => switch (palette) {
     _ when ascii => 0,
     final p? when muted => p.muted,
-    final p? when comic => p.primary,
+    final p? when comic => p.info,
     final p? when bold => p.accent,
-    final p? when classic => p.card,
-    final p? when style == ButtonStyleId.neon => p.secondary,
+    final p? when classic || minimal => p.card,
+    final p? when neon || book || studio => p.secondary,
+    final p? when arcane => p.accent,
     _ => avatar.background(theme.colors),
   };
   int get border =>
       avatar.borderColor?.value ??
       (comic
-          ? (dark ? 0xff111315 : 0xff171717)
-          : bold
-          ? (dark ? 0xff080808 : 0xff000000)
-          : neon
           ? palette?.border
+          : bold && palette != null
+          ? Skin(theme).keyInk(fill)
+          : neon
+          ? palette?.controlLine
+          : book
+          ? palette?.border
+          : minimal
+          ? palette?.input
           : null) ??
       theme.colors.surface;
-  double get borderWidth => avatar.borderColor != null
+  double get borderWidth => avatar.borderColor != null || arcane || comic
       ? 2
-      : comic
-      ? 1
       : bold
       ? 3
-      : ascii || muted || classic
+      : ascii || muted || classic || studio
       ? 0
       : 1;
 }
@@ -424,14 +473,6 @@ class ArcaneAvatarGroup extends StatelessWidget {
       direction == AvatarGroupDirection.toLeft ||
       direction == AvatarGroupDirection.toTop;
 
-  /// Neon initials size to their text. Each host measures the active font
-  /// before applying the overlap, instead of assuming square portraits.
-  bool intrinsic(ArcaneTheme theme) =>
-      horizontal &&
-      avatars.isNotEmpty &&
-      avatars.length <= maxVisible &&
-      avatars.every((item) => AvatarFace(item, theme).intrinsic);
-
   List<ArcaneAvatar> get visible {
     final count = avatars.length - maxVisible;
     return [
@@ -445,12 +486,27 @@ class ArcaneAvatarGroup extends StatelessWidget {
     ];
   }
 
+  /// A page-colored edge keeps the outlines of stacked portraits apart.
+  static ArcaneAvatar _ringed(ArcaneAvatar item, int color) => ArcaneAvatar(
+    key: item.key,
+    imageUrl: item.imageUrl,
+    imageBytes: item.imageBytes,
+    initials: item.initials,
+    label: item.label,
+    size: item.size,
+    shape: item.shape,
+    borderColor: item.borderColor ?? Color(color),
+  );
+
   @override
   Widget build(BuildContext context) {
     final items = visible;
     if (items.isEmpty) return const SizedBox.shrink();
+    // Lit rims and bevels stand side by side. A stack would cut into them.
     if (items.any((item) => item.onTap != null || item.status != null) ||
-        overlap == 0) {
+        overlap == 0 ||
+        context.theme.surfaceStyle == SurfaceStyle.classic ||
+        context.theme.controls.buttonStyle == ButtonStyleId.neon) {
       final children = reverse ? items.reversed.toList() : items;
       if (!horizontal) {
         return SingleChildScrollView(
@@ -469,18 +525,31 @@ class ArcaneAvatarGroup extends StatelessWidget {
       );
     }
     final theme = context.theme;
+    final face = AvatarFace(items.first, theme);
     final sizes = [for (final item in items) item.diameterFor(theme)];
     final cross = sizes.reduce(math.max);
+    final bool ringed = switch (theme.controls.buttonStyle) {
+      ButtonStyleId.shadcn || ButtonStyleId.studio => true,
+      _ => false,
+    };
     // The ASCII stylesheet clears horizontal margins so both parentheses
     // of adjacent initials remain visible.
     final separate =
-        horizontal && theme.controls?.buttonStyle == ButtonStyleId.ascii;
+        horizontal && theme.controls.buttonStyle == ButtonStyleId.ascii;
+    // Wide initials start nearer the edge of their portrait.
+    final double share = switch (theme.controls.buttonStyle) {
+      ButtonStyleId.minimalism || ButtonStyleId.neubrutalism => .125,
+      ButtonStyleId.arcane when theme.colors.roles != null => .15,
+      _ => .25,
+    };
     final offsets = <double>[];
     var extent = 0.0;
     for (final (i, diameter) in sizes.indexed) {
       if (i > 0 && !separate) {
         final smaller = math.min(sizes[i - 1], diameter);
-        extent -= overlap.clamp(0.0, smaller * .4);
+        // A deeper overlap would cover the initials of the next portrait.
+        // Heavy outlines, slabs and rings take part of that room.
+        extent -= overlap.clamp(0.0, smaller * share - (ringed ? 2 : 0));
       }
       offsets.add(extent);
       extent += diameter;
@@ -501,12 +570,11 @@ class ArcaneAvatarGroup extends StatelessWidget {
                   : (reverse ? extent - offsets[i] - sizes[i] : offsets[i]),
               width: sizes[i],
               height: sizes[i],
-              child: item,
+              child: ringed ? _ringed(item, theme.colors.background) : item,
             ),
         ],
       ),
     );
-    final face = AvatarFace(items.first, theme);
     return AvatarGroupViewport(
       paintOutset: face.comic ? 1 : face.shadow,
       direction: horizontal

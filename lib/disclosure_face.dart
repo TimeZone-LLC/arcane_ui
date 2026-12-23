@@ -1,182 +1,483 @@
+import 'dart:math' as math;
+
 import 'package:arcane_ui/arcane_ui.dart';
+import 'package:arcane_ui/comic_face.dart';
+import 'package:arcane_ui/neon_face.dart';
+import 'package:arcane_ui/src/bevel.dart';
+import 'package:arcane_ui/src/compact.dart';
+import 'package:arcane_ui/src/skin.dart';
+import 'package:arcane_ui/studio_face.dart';
+
+typedef _RowMetrics = ({
+  double x,
+  double y,
+  double gap,
+  double icon,
+  double iconHeight,
+  double iconText,
+  double text,
+  double line,
+  FontWeight weight,
+  double tracking,
+  double body,
+  double bodyLine,
+});
 
 /// An accordion shares a frame between rows. A standalone disclosure
 /// instead applies its variant to the entire expandable panel.
-class DisclosureFace {
-  final ButtonStyleId style;
-  final ThemePalette colors;
+class DisclosureFace extends Skin {
   final bool accordion;
   final DisclosureVariant variant;
-  const DisclosureFace(this.style, this.colors, this.accordion, this.variant);
+  const DisclosureFace._(super.theme, this.accordion, this.variant);
 
   static DisclosureFace? resolve(
     ArcaneTheme theme,
     bool accordion,
     DisclosureVariant variant,
-  ) {
-    final style = theme.controls?.buttonStyle;
-    final colors = theme.colors.roles;
-    if (style == null || colors == null) return null;
-    return DisclosureFace(style, colors, accordion, variant);
-  }
+  ) => Skin.covers(theme) ? DisclosureFace._(theme, accordion, variant) : null;
 
-  bool get ascii => style == ButtonStyleId.ascii;
-  bool get classic => style == ButtonStyleId.win95;
-  bool get comic => style == ButtonStyleId.neucomic;
-  bool get brutal => style == ButtonStyleId.neubrutalism;
-  bool get bold => comic || brutal;
-  bool get neon => style == ButtonStyleId.neon;
-  bool get simple =>
-      style == ButtonStyleId.shadcn || style == ButtonStyleId.minimalism;
-  bool get wide => accordion && (neon || ascii);
-  bool get bevel => accordion && classic;
-  bool get leading => accordion ? ascii : classic;
-  bool get inline => ascii && !accordion;
-  bool get dark => colors.isDark;
-  bool get minimal => variant == DisclosureVariant.minimal;
-  bool get underline => accordion && simple;
-  double get gap => classic
-      ? 3
-      : wide
-      ? 12
-      : 0;
-  double get iconGap => inline
-      ? 0
-      : classic
-      ? (accordion ? 9.6 : 6.4)
-      : bold
-      ? 12
-      : 16;
+  ThemePalette get colors => palette;
+  bool get wide => accordion && neon;
+  bool get bevel =>
+      classic && (accordion || variant == DisclosureVariant.filled);
+  bool get leading => ascii || classic || studio;
+
+  /// The plus and minus boxes of a Win95 tree.
+  bool get boxed => classic;
+  bool get bare => variant == DisclosureVariant.minimal;
+
+  /// The heading of a quiet row is underlined on hover instead of filled.
+  bool get underline =>
+      minimal ||
+      accordion && (shadcn || book) ||
+      shadcn && bare ||
+      classic && !bevel;
+
+  /// Rules between rows in place of a gap.
+  bool get ruled => !classic && (accordion || !neon);
+
+  _RowMetrics get _m => accordion ? _row : _panel;
+
+  _RowMetrics get _row => switch (style) {
+    ButtonStyleId.ascii => _tree,
+    ButtonStyleId.minimalism => (
+      x: 0,
+      y: 14,
+      gap: 16,
+      icon: 16,
+      iconHeight: 20,
+      iconText: 18,
+      text: 15,
+      line: 22 / 15,
+      weight: FontWeight.w500,
+      tracking: 0,
+      body: 14,
+      bodyLine: 20 / 14,
+    ),
+    ButtonStyleId.win95 => (
+      x: 8,
+      y: 6,
+      gap: 8,
+      icon: 11,
+      iconHeight: 11,
+      iconText: 14,
+      text: 14,
+      line: 16 / 14,
+      weight: FontWeight.bold,
+      tracking: 0,
+      body: 14,
+      bodyLine: 20 / 14,
+    ),
+    ButtonStyleId.neon => (
+      x: 16,
+      y: 14,
+      gap: 16,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 15,
+      line: 1.45,
+      weight: FontWeight.w600,
+      tracking: 0,
+      body: 15,
+      bodyLine: 1.6,
+    ),
+    ButtonStyleId.shadcn => (
+      x: 0,
+      y: 16,
+      gap: 16,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 14,
+      line: 20 / 14,
+      weight: FontWeight.w500,
+      tracking: 0,
+      body: 14,
+      bodyLine: 20 / 14,
+    ),
+    ButtonStyleId.neucomic => (
+      x: 16,
+      y: 16,
+      gap: 12,
+      icon: 24,
+      iconHeight: 26,
+      iconText: 16,
+      text: 16,
+      line: 1.35,
+      weight: FontWeight.bold,
+      tracking: .2,
+      body: 15,
+      bodyLine: 1.65,
+    ),
+    ButtonStyleId.neubrutalism => (
+      x: 18,
+      y: 14,
+      gap: 12,
+      icon: 24,
+      iconHeight: 24,
+      iconText: 16,
+      text: 16,
+      line: 1.5,
+      weight: FontWeight.bold,
+      tracking: 0,
+      body: 15,
+      bodyLine: 1.65,
+    ),
+    ButtonStyleId.knowledgeBase => (
+      x: 0,
+      y: 14,
+      gap: 16,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 18,
+      line: 1.35,
+      weight: FontWeight.w600,
+      tracking: 0,
+      body: 16,
+      bodyLine: 1.6,
+    ),
+    ButtonStyleId.arcane => _house,
+    ButtonStyleId.studio => _dense,
+  };
+
+  /// A row of a tree or a property grid behind its chevron.
+  _RowMetrics get _dense => (
+    x: controls.paddingX,
+    y: math.max(0, (controls.heightMd - denseLine) / 2),
+    gap: denseGap,
+    icon: 14,
+    iconHeight: 14,
+    iconText: 14,
+    text: denseText,
+    line: denseLeading,
+    weight: FontWeight.w600,
+    tracking: 0,
+    body: theme.bodySize,
+    bodyLine: 1.5,
+  );
+
+  /// Rows and panels of the house family share one set of measures.
+  _RowMetrics get _house => (
+    x: controls.paddingX,
+    y: controls.paddingX * .8,
+    gap: 12,
+    icon: math.min(theme.icons.size, 24),
+    iconHeight: math.min(theme.icons.size, 24),
+    iconText: math.min(theme.icons.size, 24),
+    text: theme.bodySize,
+    line: 1.4,
+    weight: FontWeight.w600,
+    tracking: 0,
+    body: theme.bodySize,
+    bodyLine: 1.6,
+  );
+
+  /// The mark takes three cells and the summary starts in the fifth.
+  static const double _cell = 16 * Skin.cellWidth;
+  static const _RowMetrics _tree = (
+    x: 0,
+    y: 9,
+    gap: _cell,
+    icon: 3 * _cell,
+    iconHeight: 26,
+    iconText: 16,
+    text: 16,
+    line: 26 / 16,
+    weight: FontWeight.normal,
+    tracking: 0,
+    body: 16,
+    bodyLine: 26 / 16,
+  );
+
+  _RowMetrics get _panel => switch (style) {
+    ButtonStyleId.arcane => _house,
+    ButtonStyleId.studio => _dense,
+    ButtonStyleId.ascii => _tree,
+    ButtonStyleId.minimalism => (
+      x: 0,
+      y: 10,
+      gap: 16,
+      icon: 16,
+      iconHeight: 20,
+      iconText: 18,
+      text: 15,
+      line: 22 / 15,
+      weight: FontWeight.w500,
+      tracking: 0,
+      body: 15,
+      bodyLine: 1.6,
+    ),
+    ButtonStyleId.win95 => (
+      x: 2,
+      y: 4,
+      gap: 8,
+      icon: 11,
+      iconHeight: 11,
+      iconText: 14,
+      text: 14,
+      line: 16 / 14,
+      weight: FontWeight.normal,
+      tracking: 0,
+      body: 14,
+      bodyLine: 20 / 14,
+    ),
+    ButtonStyleId.neon => (
+      x: 14,
+      y: 10,
+      gap: 12,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 15,
+      line: 1.45,
+      weight: FontWeight.w600,
+      tracking: 0,
+      body: 15,
+      bodyLine: 1.6,
+    ),
+    ButtonStyleId.shadcn => (
+      x: 12,
+      y: 8,
+      gap: 12,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 14,
+      line: 20 / 14,
+      weight: FontWeight.w500,
+      tracking: 0,
+      body: 14,
+      bodyLine: 20 / 14,
+    ),
+    ButtonStyleId.neucomic => (
+      x: 16,
+      y: 16,
+      gap: 12,
+      icon: 24,
+      iconHeight: 26,
+      iconText: 16,
+      text: 16,
+      line: 1.35,
+      weight: FontWeight.bold,
+      tracking: .2,
+      body: 16,
+      bodyLine: 1.65,
+    ),
+    ButtonStyleId.neubrutalism => (
+      x: 18,
+      y: 14,
+      gap: 12,
+      icon: 24,
+      iconHeight: 24,
+      iconText: 16,
+      text: 16,
+      line: 1.5,
+      weight: FontWeight.bold,
+      tracking: 0,
+      body: 16,
+      bodyLine: 1.65,
+    ),
+    ButtonStyleId.knowledgeBase => (
+      x: 14,
+      y: 10,
+      gap: 12,
+      icon: 16,
+      iconHeight: 16,
+      iconText: 16,
+      text: 17,
+      line: 1.4,
+      weight: FontWeight.w600,
+      tracking: 0,
+      body: 16,
+      bodyLine: 1.6,
+    ),
+  };
+
+  double get gap => classic ? 3 : 0;
+  double get iconGap => _m.gap;
+
   // Standalone glyphs take their advance and line box from the active font.
-  bool get intrinsicMarker => !accordion && (ascii || neon || classic);
-  double get iconLineHeight => inline ? 1.6 : 1;
-  // The Neon FAQ places the 16px icon on a text baseline in a 25.6px line.
-  double get iconTopInset => neon && accordion ? 2 : 0;
-  double get iconWidth => bold
-      ? 24
-      : classic && !accordion
-      ? 11.2
-      : ascii
-      ? 9.64
-      : neon && !accordion
-      ? 12
-      : 16;
-  double get iconHeight => comic
-      ? 26
-      : bold
-      ? 24
-      : bevel
-      ? 16
-      : wide
-      ? 25.6
-      : iconWidth;
-  double get iconSize => classic ? (accordion ? 14.4 : 11.2) : 16;
-  double get radius => style == ButtonStyleId.shadcn ? 8 : 0;
+  double get iconWidth => _m.icon;
+  double get iconHeight => _m.iconHeight;
+  double get iconSize => _m.iconText;
+  double get radius => switch (style) {
+    ButtonStyleId.arcane || ButtonStyleId.studio => cornerMd,
+    ButtonStyleId.neon => cornerSm,
+    ButtonStyleId.shadcn when _boxed =>
+      cornerMd - (variant == DisclosureVariant.bordered ? 1 : 0),
+    ButtonStyleId.shadcn => cornerControl,
+    _ => 0,
+  };
   bool roundTopOnly(bool expanded) =>
-      expanded && !accordion && !minimal && style == ButtonStyleId.shadcn;
-  double get horizontal => minimal
+      expanded && radius > 0 && (shadcn ? _boxed : !accordion && !bare);
+
+  /// A frame or fill of its own keeps the heading off its edge.
+  bool get _boxed =>
+      !(ascii && variant == DisclosureVariant.bordered) &&
+      !accordion &&
+      (variant == DisclosureVariant.bordered ||
+          variant == DisclosureVariant.filled);
+  double get horizontal => bare
       ? 0
-      : comic
+      : shadcn && accordion && variant == DisclosureVariant.bordered
       ? 16
-      : brutal
-      ? 18
-      : wide
-      ? 20
-      : classic
-      ? (accordion ? 9.6 : 1.6)
-      : simple && !accordion
-      ? 16
-      : 0;
-  double get vertical => wide
-      ? 18
-      : comic
-      ? 16
-      : brutal
-      ? 14
-      : classic
-      ? (accordion ? 6.4 : 3.2)
-      : simple
-      ? (accordion ? 16 : 8)
-      : 0;
-  int get iconInk => simple
-      ? colors.mutedForeground
-      : ascii && accordion
-      ? colors.primary
-      : colors.foreground;
-  int get high => dark ? 0xff8e8e8e : 0xffffffff;
-  int get low => dark ? 0xff1c1c1c : 0xff808080;
-  int get edge => comic
-      ? (dark ? 0xff111315 : 0xff171717)
-      : brutal
-      ? (dark ? 0xff080808 : 0xff000000)
-      : colors.border;
+      : _boxed
+      ? math.max(_m.x, 10)
+      : _m.x;
+  double get vertical => _boxed ? math.max(_m.y, 6) : _m.y;
+
+  int get iconInk => switch (style) {
+    ButtonStyleId.ascii => colors.primary,
+    ButtonStyleId.minimalism => colors.foreground,
+    ButtonStyleId.shadcn || ButtonStyleId.studio => colors.mutedForeground,
+    ButtonStyleId.knowledgeBase => colors.primary,
+    ButtonStyleId.arcane => colors.inkOn(colors.card),
+    ButtonStyleId.neon => colors.glow,
+    _ => colors.foreground,
+  };
+  bool get _headed => !accordion && !bare && (neon || book);
   int get fill => bevel
       ? colors.card
-      : variant == DisclosureVariant.filled ||
-            (!accordion && simple && !minimal)
-      ? colors.muted
+      : !shadcn && variant == DisclosureVariant.filled || _headed
+      ? (ascii ? colors.primaryContainer : colors.muted)
       : 0;
-  int get hoverFill => comic
-      ? (dark ? 0xff2b2a2e : 0xfffff6f6)
-      : brutal
-      ? (dark ? 0xff33332d : 0xfff5f0e8)
-      : fill;
-  int get well => dark ? 0xff242424 : 0xffffffff;
+  int get hoverFill => switch (style) {
+    ButtonStyleId.ascii => colors.accentContainer,
+    ButtonStyleId.minimalism =>
+      variant == DisclosureVariant.filled ? colors.accent : fill,
+    ButtonStyleId.win95 =>
+      !bevel
+          ? 0
+          : PaletteGenerator.blendColors(0xffffffff, fill, dark ? .07 : .3),
+    ButtonStyleId.neon => colors.touched(fill),
+    ButtonStyleId.shadcn =>
+      accordion || bare
+          ? fill
+          : variant == DisclosureVariant.filled
+          ? colors.accentHover
+          : colors.accent,
+    ButtonStyleId.neucomic => inks.hover,
+    ButtonStyleId.neubrutalism => colors.muted,
+    ButtonStyleId.knowledgeBase => _headed ? colors.accent : fill,
+    ButtonStyleId.arcane => colors.muted,
+    ButtonStyleId.studio => colors.accent,
+  };
+  int get heldFill => switch (style) {
+    ButtonStyleId.neon => colors.touched(fill, held: true),
+    ButtonStyleId.studio => denseHeld,
+    ButtonStyleId.ascii => colors.successContainer,
+    _ => hoverFill,
+  };
+  int get well => colors.input;
 
   String? mark(bool expanded) {
-    if (ascii) return accordion ? (expanded ? '−' : '+') : '▼';
-    if (classic) return accordion ? (expanded ? '-' : '+') : '▼';
-    if (neon && !accordion) return '+';
+    if (minimal) return expanded ? '−' : '+';
+    if (classic) return expanded ? '-' : '+';
+    if (ascii ||
+        (arcane || studio) && theme.icons.expand != const ThemeIcons().expand) {
+      return expanded ? theme.icons.collapse : theme.icons.expand;
+    }
     return null;
   }
 
-  double turns(bool expanded) => classic && !accordion
-      ? (expanded ? 0 : -.25)
-      : neon
-      ? (!accordion && expanded ? .125 : 0)
-      : ascii || classic
-      ? 0
-      : expanded
-      ? .5
-      : 0;
+  /// Turns of the chevron, which points down when it is not turned.
+  double turns(bool expanded) => switch (style) {
+    ButtonStyleId.ascii => 0,
+    ButtonStyleId.minimalism => 0,
+    ButtonStyleId.win95 => 0,
+    ButtonStyleId.arcane => expanded && mark(true) == null ? .5 : 0,
+    // In front of its row it points at the name until the row opens.
+    ButtonStyleId.studio => expanded || mark(true) != null ? 0 : -.25,
+    _ => expanded ? .5 : 0,
+  };
 
   Widget frame(Widget child) {
-    if (minimal ||
+    if (minimal && accordion && variant != DisclosureVariant.bordered) {
+      return Container(
+        decoration: BoxDecoration(border: panelBorder(outlineInk)),
+        child: child,
+      );
+    }
+    if (shadcn && variant == DisclosureVariant.filled) {
+      return Container(
+        decoration: BoxDecoration(
+          color: Color(colors.muted),
+          borderRadius: Radius.md,
+        ),
+        child: child,
+      );
+    }
+    if (bare ||
         !bold &&
-            !(neon && accordion) &&
+            !((neon || arcane) && accordion) &&
             variant != DisclosureVariant.bordered) {
       return child;
     }
-    final shadow = dark ? 2.0 : 3.0;
+    if (comic) {
+      return Container(decoration: ComicDecoration.panel(inks), child: child);
+    }
+    if (ascii) {
+      return AsciiFrame(horizontalPadding: 16, child: child);
+    }
+    final shadow = accordion ? 5.0 : 3.0;
     return Container(
       decoration: BoxDecoration(
-        color: bold || neon ? Color(colors.card) : null,
+        color: brutal || neon || arcane || studio ? Color(colors.card) : null,
         border: Border(
-          color: Color(edge),
+          color: Color(outlineInk),
           width: brutal
               ? 3
-              : comic
-              ? 2
+              : arcane || studio
+              ? math.max(1, theme.borderWidth)
               : 1,
         ),
-        borderRadius: neon
+        borderRadius: neon || book
             ? Radius.sm
             : radius > 0
             ? Radius.md
             : null,
         boxShadow: [
           if (brutal)
-            BoxShadow(color: Color(edge), offsetX: shadow, offsetY: shadow),
+            BoxShadow(
+              color: Color(outlineInk),
+              offsetX: shadow,
+              offsetY: shadow,
+            ),
+          if (arcane) ...lift(),
         ],
       ),
       child: child,
     );
   }
 
-  Widget get divider => Container(
-    height: bold ? 2 : 1,
-    color: Color(comic ? (dark ? 0xff50545a : 0xffd2d2d2) : edge),
-  );
+  Widget get divider => ascii
+      ? ArcaneSeparator.dashed(color: Color(outlineInk), margin: 0)
+      : Container(
+          height: brutal ? 3 : 1,
+          color: Color(comic ? inks.rule : outlineInk),
+        );
 
   // Replace inherited defaults only. Keep user-supplied typography and
   // arbitrary summary widgets intact.
@@ -194,38 +495,8 @@ class DisclosureFace {
         child.lineHeight != null ||
         child.fontStyle != null ||
         child.decoration != null) {
-      return child;
+      return summary ? child : compactCopy(child, theme);
     }
-    final size = summary
-        ? (comic || wide
-              ? 15.0
-              : accordion && simple
-              ? 14.0
-              : 16.0)
-        : !accordion || classic
-        ? 16.0
-        : bold
-        ? 15.0
-        : 14.0;
-    final height = summary
-        ? (comic
-              ? 1.45
-              : brutal || wide
-              ? 1.5
-              : !accordion
-              ? 1.6
-              : classic
-              ? 1.3
-              : 20 / 14)
-        : bold
-        ? 1.65
-        : classic
-        ? 1.5
-        : !accordion
-        ? 1.6
-        : wide
-        ? 1.75
-        : 20 / 14;
     return Text(
       child.data,
       key: child.key,
@@ -238,87 +509,118 @@ class DisclosureFace {
       transform: child.transform,
       style: TextStyle(
         color: Color(
-          !summary && wide ? colors.mutedForeground : colors.foreground,
+          !summary && (wide || shadcn)
+              ? colors.mutedForeground
+              : colors.foreground,
         ),
-        fontSize: size,
-        height: height,
-        fontWeight: !summary
-            ? FontWeight.normal
-            : bold || classic
-            ? FontWeight.bold
-            : wide
-            ? FontWeight.w600
-            : accordion
-            ? FontWeight.w500
-            : FontWeight.normal,
-        fontFamily: summary && wide && neon ? 'ITCAvantGardeStd' : null,
-        letterSpacing: summary && wide ? .3 : 0,
+        fontSize: summary ? _m.text : _m.body,
+        height: summary ? _m.line : _m.bodyLine,
+        fontWeight: summary ? _m.weight : FontWeight.normal,
+        fontFamily: !summary
+            ? null
+            : bold
+            ? fonts.controlOrSans
+            : accordion && neon
+            ? fonts.headingOrSans
+            : null,
+        letterSpacing: summary ? _m.tracking : 0,
       ),
     );
   }
 
+  /// Open content starts under the summary, joined to its mark by a branch.
+  Widget _branch(Widget child, bool tree) {
+    final body = typography(child, summary: false);
+    final joined = tree && !accordion;
+    return Container(
+      padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, vertical + 3),
+      child: joined
+          ? DisclosureContent(child: body, showTreeLines: true)
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(width: 4 * _cell),
+                Expanded(child: body),
+              ],
+            ),
+    );
+  }
+
   Widget content(Widget child, bool tree) {
-    final branch = !accordion && tree && simple;
+    if (ascii) return _branch(child, tree);
+    final branch = !accordion && tree && (minimal || book || arcane || studio);
     final pad = accordion
-        ? wide
-              ? const EdgeInsets.all(20)
-              : classic
-              ? const EdgeInsets.symmetric(horizontal: 11.2, vertical: 9.6)
-              : bold
-              ? const EdgeInsets.fromLTRB(18, 0, 18, 18)
-              : const EdgeInsets.only(bottom: 16)
+        ? switch (style) {
+            ButtonStyleId.minimalism => const EdgeInsets.only(bottom: 16),
+            ButtonStyleId.win95 => const EdgeInsets.symmetric(
+              horizontal: 8,
+              vertical: 8,
+            ),
+            ButtonStyleId.neon => const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ButtonStyleId.shadcn => EdgeInsets.fromLTRB(
+              horizontal,
+              4,
+              horizontal,
+              16,
+            ),
+            ButtonStyleId.neucomic => const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            ButtonStyleId.neubrutalism => const EdgeInsets.fromLTRB(
+              18,
+              0,
+              18,
+              18,
+            ),
+            ButtonStyleId.knowledgeBase => const EdgeInsets.only(bottom: 18),
+            ButtonStyleId.ascii => EdgeInsets.zero,
+            ButtonStyleId.arcane => EdgeInsets.fromLTRB(
+              horizontal,
+              2,
+              horizontal,
+              theme.gap,
+            ),
+            ButtonStyleId.studio => EdgeInsets.fromLTRB(
+              horizontal + iconWidth + iconGap,
+              2,
+              horizontal,
+              theme.gap,
+            ),
+          }
+        : shadcn
+        ? EdgeInsets.fromLTRB(
+            horizontal,
+            variant == DisclosureVariant.bordered ? 12 : 4,
+            horizontal,
+            12,
+          )
         : bold
-        ? EdgeInsets.fromLTRB(tree ? 24 : 18, 0, 18, 18)
+        ? EdgeInsets.fromLTRB(comic && tree ? 24 : 18, 0, 18, 18)
         : classic
-        ? EdgeInsets.fromLTRB(tree ? 20.8 : 0, 4.8, 0, 6.4)
-        : simple && !minimal
-        ? const EdgeInsets.all(16)
-        : EdgeInsets.only(left: tree && !branch ? 24 : 0);
+        ? EdgeInsets.fromLTRB(tree ? 21 : horizontal, 2, horizontal, 6)
+        : _headed
+        ? EdgeInsets.all(book ? 14 : 16)
+        : studio
+        ? EdgeInsets.fromLTRB(
+            horizontal + (branch ? 0 : iconWidth + iconGap),
+            2,
+            horizontal,
+            _boxed ? theme.gap : 4,
+          )
+        : EdgeInsets.fromLTRB(
+            tree && !branch ? 24 : horizontal,
+            0,
+            horizontal,
+            _boxed ? 8 : 0,
+          );
     final body = Container(
-      color: bevel ? Color(colors.card) : null,
       padding: pad,
-      margin: bevel ? const EdgeInsets.symmetric(horizontal: 1.6) : null,
       child: DisclosureContent(
         child: typography(child, summary: false),
         showTreeLines: branch,
       ),
     );
-    if (bevel) {
-      return Stack(
-        children: [
-          body,
-          Positioned(
-            top: 0,
-            left: 1.6,
-            right: 1.6,
-            height: 1,
-            child: Container(color: Color(low)),
-          ),
-          Positioned(
-            top: 0,
-            left: 1.6,
-            bottom: 0,
-            width: 1,
-            child: Container(color: Color(low)),
-          ),
-          Positioned(
-            bottom: 0,
-            left: 1.6,
-            right: 1.6,
-            height: 1,
-            child: Container(color: Color(high)),
-          ),
-          Positioned(
-            top: 0,
-            right: 1.6,
-            bottom: 0,
-            width: 1,
-            child: Container(color: Color(high)),
-          ),
-        ],
-      );
-    }
-    if (simple && !accordion && !minimal) {
+    if (bevel) return beveled(colors, Bevel.pane, child: body);
+    if (_headed ||
+        shadcn && !accordion && variant == DisclosureVariant.bordered) {
       return Collection(gap: 0, children: [divider, body]);
     }
     return body;

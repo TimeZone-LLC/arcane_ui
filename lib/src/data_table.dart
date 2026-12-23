@@ -1,5 +1,9 @@
+import 'package:arcane_ui/src/glyph.dart';
+import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 enum DataTableTextAlign { left, center, right }
 
@@ -102,6 +106,9 @@ typedef TableRecord = ({
 /// Host-independent order and actions keep selection attached to the item.
 class DataTableView extends Widget {
   final String label;
+
+  /// Fills the frame when there are no [rows].
+  final String emptyMessage;
   final List<TableHeading> headings;
   final List<TableRecord> rows;
   final bool selectable, showDividers, showHeader, stickyHeader;
@@ -111,6 +118,7 @@ class DataTableView extends Widget {
 
   const DataTableView({
     required this.label,
+    required this.emptyMessage,
     required this.headings,
     required this.rows,
     required this.selectable,
@@ -126,28 +134,82 @@ class DataTableView extends Widget {
   bool get hasAction => rows.isNotEmpty && rows.first.open != null;
   bool get canStack => !stickyHeader && !headings.any((h) => h.sort != null);
 
-  Widget heading(int index) {
+  /// The arrow of a sortable column is part of its label, or in Win95, Shadcn
+  /// and Studio the trailing icon of the button.
+  Widget heading(int index, ArcaneTheme theme) {
     final col = headings[index];
     if (col.sort == null) {
       return Text(col.title, selectable: false, muted: true);
     }
+    final bool classic = _classic(theme);
+    final bool icons =
+        classic ||
+        theme.controls.buttonStyle == ButtonStyleId.shadcn ||
+        _studio(theme);
     final indicator = switch (col.ascending) {
       null => '↕',
       true => '↑',
       false => '↓',
     };
     return Button.ghost(
-      label: '${col.title} $indicator',
+      label: icons ? col.title : '${col.title} $indicator',
+      icon: !icons
+          ? null
+          : switch (col.ascending) {
+              null => ArcaneIcon.chevronsUpDown(size: IconSize.sm),
+              true when classic => ArcaneIcon.chevronUp(size: IconSize.sm),
+              true => ArcaneIcon.arrowUp(size: IconSize.sm),
+              false when classic => ArcaneIcon.chevronDown(size: IconSize.sm),
+              false => ArcaneIcon.arrowDown(size: IconSize.sm),
+            },
+      iconPosition: ButtonIconPosition.trailing,
+      size: _studio(theme) ? ButtonSize.sm : ButtonSize.medium,
       semanticLabel:
           'Sort by ${col.title}, ${col.ascending == true ? 'descending' : 'ascending'}',
       onPressed: col.sort,
     );
   }
 
-  Button openButton(TableRecord row) => Button.link(
+  /// A push button in Win95, since its link ink is the fill of a selected row.
+  Button openButton(TableRecord row, ArcaneTheme theme) => Button(
     label: 'Open',
     semanticLabel: 'Open ${row.label}',
     onPressed: row.open,
+    variant: _classic(theme) ? ButtonVariant.outline : ButtonVariant.link,
+    size: _classic(theme) || _studio(theme) ? ButtonSize.sm : ButtonSize.medium,
+  );
+}
+
+bool _classic(ArcaneTheme theme) =>
+    theme.controls.buttonStyle == ButtonStyleId.win95;
+
+bool _studio(ArcaneTheme theme) =>
+    theme.controls.buttonStyle == ButtonStyleId.studio;
+
+/// Text names the ink of its theme, which is lost on the navy of a selected
+/// Win95 row.
+Widget _picked(Widget cell, ArcaneTheme theme) {
+  final ThemePalette? roles = theme.colors.roles;
+  if (roles == null ||
+      cell is! Text ||
+      cell is TextSpan ||
+      cell.style?.color != null) {
+    return cell;
+  }
+  return Text(
+    cell.data,
+    key: cell.key,
+    style: cell.resolve(theme).copyWith(color: Color(roles.primaryForeground)),
+    textAlign: cell.textAlign,
+    transform: cell.transform,
+    whiteSpace: cell.whiteSpace,
+    maxLines: cell.maxLines,
+    softWrap: cell.softWrap,
+    selectable: cell.selectable,
+    excludeSemantics: cell.excludeSemantics,
+    ownDirection: cell.ownDirection,
+    heading: cell.heading,
+    role: cell.role,
   );
 }
 
@@ -204,7 +266,22 @@ class _DataState<T> extends State<DataTable<T>> {
   @override
   Widget build(BuildContext context) {
     final data = widget;
-    if (data.items.isEmpty) return Text(data.emptyMessage);
+    final ArcaneTheme theme = context.theme;
+    if (data.items.isEmpty && !Skin.slabs(theme)) {
+      if (theme.controls.buttonStyle != ButtonStyleId.shadcn) {
+        return Text(data.emptyMessage, style: Skin.remark(theme));
+      }
+      return Container(
+        constraints: const BoxConstraints(minHeight: 96),
+        alignment: Alignment.center,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          border: Border.all(color: Color(theme.borderColor)),
+          borderRadius: Radius.md,
+        ),
+        child: Text(data.emptyMessage, size: FontSize.sm, muted: true),
+      );
+    }
     final cells = [
       for (final item in data.items)
         [for (final col in data.columns) col.builder(item)],
@@ -252,20 +329,24 @@ class _DataState<T> extends State<DataTable<T>> {
         (n) => n + 1,
         ifAbsent: () => 0,
       );
+      final bool picked = data.selectable && selected.contains(item);
       rows.add((
         key: (item, occurrence),
         label: data.rowLabel?.call(item) ?? 'Row ${position + 1}',
-        cells: cells[i],
-        selected: data.selectable && selected.contains(item),
+        cells: picked && _classic(theme)
+            ? <Widget>[for (final Widget cell in cells[i]) _picked(cell, theme)]
+            : cells[i],
+        selected: picked,
         toggle: toggle(item),
         open: data.onRowTap == null ? null : () => data.onRowTap!(item),
       ));
     }
     return DataTableView(
       label: data.label,
+      emptyMessage: data.emptyMessage,
       headings: headings,
       rows: rows,
-      selectable: data.selectable,
+      selectable: data.selectable && rows.isNotEmpty,
       showDividers: data.showDividers,
       showHeader: data.showHeader,
       stickyHeader: data.stickyHeader,

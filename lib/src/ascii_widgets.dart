@@ -3,9 +3,10 @@ import 'dart:math' as math;
 import 'package:arcane_ui/src/art.dart';
 import 'package:arcane_ui/src/grid.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart'
-    show AsciiAction, ThemePalette;
+    show ArcaneTheme, AsciiAction, ButtonStyleId, ThemePalette;
 
 class AsciiButton extends Button {
   final AsciiAction? appearance;
@@ -143,7 +144,7 @@ class AsciiArt extends Widget {
 class AsciiImage extends StatelessWidget {
   final AsciiPicture picture;
   final String label;
-  final AsciiPalette palette;
+  final AsciiPalette? palette;
 
   /// Fit large artwork to the column and the available screen height.
   final bool showcase;
@@ -151,7 +152,7 @@ class AsciiImage extends StatelessWidget {
     this.picture, {
     required this.label,
     this.showcase = false,
-    this.palette = AsciiPalette.deepSpace,
+    this.palette,
     super.key,
   });
   @override
@@ -159,7 +160,7 @@ class AsciiImage extends StatelessWidget {
     picture.text,
     label: label,
     picture: picture,
-    palette: palette,
+    palette: palette ?? AsciiPalette.screen(context.theme),
     showcase: showcase,
   );
 }
@@ -181,6 +182,7 @@ class AsciiLettering {
     int length,
     AsciiPalette palette, {
     bool showcase = false,
+    int? ink,
   }) {
     final lines = banner.split('\n');
     bool lit(int y, int x) =>
@@ -201,13 +203,15 @@ class AsciiLettering {
               ].join(),
           ],
       ],
-      [
-        palette.cyan,
-        palette.violet,
-        palette.coral,
-        palette.amber,
-        palette.green,
-      ],
+      ink != null
+          ? [ink]
+          : [
+              palette.cyan,
+              palette.violet,
+              palette.coral,
+              palette.amber,
+              palette.green,
+            ],
       showcase,
     );
   }
@@ -227,9 +231,10 @@ class AsciiHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final banner = asciiBanner(title);
     if (banner == title) return Text.pageTitle(title);
-    final colors =
+    final ThemePalette? roles = context.theme.colors.roles;
+    final AsciiPalette colors =
         palette ??
-        (context.theme.colors.roles?.isDark == true
+        (roles?.isDark == true
             ? AsciiPalette.deepSpace
             : AsciiPalette.porcelain);
     final lettering = AsciiLettering(
@@ -237,6 +242,12 @@ class AsciiHeading extends StatelessWidget {
       title.toUpperCase().length,
       colors,
       showcase: showcase,
+      // Neon lights a sign in its own accent.
+      ink:
+          palette == null &&
+              context.theme.controls.buttonStyle == ButtonStyleId.neon
+          ? roles?.ring
+          : null,
     );
     return AsciiArt(
       lettering.rows.map((line) => line.join()).join('\n'),
@@ -255,7 +266,16 @@ class AsciiDivider extends StatelessWidget {
   Widget build(BuildContext context) => AsciiArt(pattern * 320, clip: true);
 }
 
-enum AsciiFrameStyle { corners, single, heavy, dotted, diagonal }
+enum AsciiFrameStyle {
+  corners,
+  single,
+  heavy,
+  dotted,
+  diagonal,
+
+  /// The square frame of a text field, with a tick over its first letter.
+  field,
+}
 
 class AsciiFrame extends Widget {
   final Widget child;
@@ -282,8 +302,19 @@ class AsciiFrame extends Widget {
     this.alternateMotif,
     super.key,
   }) : assert(alternateMotif == null || motif != null);
+
+  bool get _closed =>
+      style != AsciiFrameStyle.corners && style != AsciiFrameStyle.diagonal;
+
+  /// Whether the sides are drawn from character cells. Closed frames in other
+  /// themes are a border with [corners] set inside it.
+  bool cells(ArcaneTheme theme) =>
+      _closed && Skin.covers(theme) && Skin(theme).ascii;
+
   double get cornerSize => switch (style) {
-    AsciiFrameStyle.single || AsciiFrameStyle.heavy => 14,
+    AsciiFrameStyle.single ||
+    AsciiFrameStyle.heavy ||
+    AsciiFrameStyle.field => 14,
     _ => 16,
   };
 
@@ -292,7 +323,19 @@ class AsciiFrame extends Widget {
     AsciiFrameStyle.heavy => const ['╔', '╗', '╚', '╝'],
     AsciiFrameStyle.dotted => const ['╭── ✧ ', '╮', '╰── +', '╯'],
     AsciiFrameStyle.diagonal => const ['┌──', '', '', '──┘'],
-    _ => const ['┌', '┐', '└', '┘'],
+    AsciiFrameStyle.single ||
+    AsciiFrameStyle.field => const ['┌', '┐', '└', '┘'],
+  };
+
+  /// Horizontal and vertical room between the frame and its content.
+  (double, double) insets(ArcaneTheme theme) => switch (style) {
+    AsciiFrameStyle.dotted ||
+    AsciiFrameStyle.diagonal => (horizontalPadding, horizontalPadding),
+    _ when style != AsciiFrameStyle.field && cells(theme) => (
+      math.max(12, horizontalPadding),
+      math.max(16, verticalPadding ?? 14),
+    ),
+    _ => (horizontalPadding, verticalPadding ?? 14),
   };
 }
 
@@ -313,14 +356,10 @@ class AsciiRadialMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final fraction = value.clamp(0.0, 1.0);
     final pct = (fraction * 100).round();
-    final rows = List.generate(7, (_) => List.filled(15, ' '));
-    for (int i = 0; i < 32; i++) {
-      final angle = i * math.pi / 16;
-      rows[3 - (3 * math.cos(angle)).round()][7 +
-          (7 * math.sin(angle)).round()] = i < 32 * fraction
-          ? '█'
-          : '·';
-    }
+    final Skin? skin = Skin.covers(context.theme) ? Skin(context.theme) : null;
+    final List<List<String>> rows = skin != null && skin.ascii
+        ? _dottedRing(fraction)
+        : _blockRing(fraction);
     final text = '$pct%';
     rows[3].setAll(7 - text.length ~/ 2, text.split(''));
     return AsciiArt(
@@ -331,6 +370,46 @@ class AsciiRadialMeter extends StatelessWidget {
       palette: showcasePalette ?? AsciiPalette.deepSpace,
     );
   }
+}
+
+/// Fifteen by seven cells of two by four braille dots, a nearly square canvas.
+/// The part past [fraction] is a single dot wide.
+List<List<String>> _dottedRing(double fraction) {
+  const List<List<int>> dots = [
+    [0x01, 0x02, 0x04, 0x40],
+    [0x08, 0x10, 0x20, 0x80],
+  ];
+  String cell(int column, int row) {
+    int code = 0;
+    for (int x = 0; x < 2; x++) {
+      for (int y = 0; y < 4; y++) {
+        final double dx = column * 2 + x - 14.5;
+        final double dy = row * 4 + y - 13.5;
+        final double radius = math.sqrt(dx * dx + dy * dy);
+        final double turn = (math.atan2(dx, -dy) / (2 * math.pi)) % 1.0;
+        final bool lit = turn < fraction
+            ? radius > 10 && radius < 14.4
+            : radius > 11.6 && radius < 12.5;
+        if (lit) code |= dots[x][y];
+      }
+    }
+    return code == 0 ? ' ' : String.fromCharCode(0x2800 + code);
+  }
+
+  return [
+    for (int row = 0; row < 7; row++)
+      [for (int column = 0; column < 15; column++) cell(column, row)],
+  ];
+}
+
+List<List<String>> _blockRing(double fraction) {
+  final List<List<String>> rows = List.generate(7, (_) => List.filled(15, ' '));
+  for (int i = 0; i < 32; i++) {
+    final double angle = i * math.pi / 16;
+    rows[3 - (3 * math.cos(angle)).round()][7 + (7 * math.sin(angle)).round()] =
+        i < 32 * fraction ? '█' : '·';
+  }
+  return rows;
 }
 
 class AsciiSignal extends Widget {

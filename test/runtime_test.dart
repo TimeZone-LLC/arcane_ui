@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:arcane_ui/arcane_ui.dart';
 import 'package:test/test.dart';
 
+import 'nested.dart';
+
 class Counter extends StatefulWidget {
   const Counter({super.key});
   @override
@@ -82,8 +84,18 @@ void main() {
         theme: ArcaneTheme.shadcn,
         child: label,
       );
-      final dark = provider.build(root) as Theme;
-      expect(context(dark).theme.colors, same(Palette.dark));
+      Theme resolve(ArcaneThemeProvider provider, BuildContext context) {
+        final StateBinding binding = StateBinding(
+          provider,
+          context,
+          (void Function() change) => change(),
+        );
+        addTearDown(binding.dispose);
+        return binding.build() as Theme;
+      }
+
+      final Theme dark = resolve(provider, root);
+      expect(context(dark).theme.colors, same(ArcaneTheme.shadcn.darkColors));
       expect(ArcaneThemeProvider.of(context(dark)), same(provider));
       const high = ArcaneThemeProvider(
         theme: ArcaneTheme.shadcn,
@@ -92,7 +104,7 @@ void main() {
         reduceMotion: true,
         child: label,
       );
-      final light = high.build(context(dark)) as Theme;
+      final Theme light = resolve(high, context(dark));
       final inner = context(light);
       expect(inner.isLight, isTrue);
       expect(inner.brightnessClass, 'light');
@@ -108,7 +120,13 @@ void main() {
         isTrue,
       );
       expect(
-        context(const Theme(data: ArcaneTheme.neon, child: label)).isDark,
+        context(const Theme(data: ArcaneTheme.neon, child: label)).isLight,
+        isTrue,
+      );
+      expect(
+        context(
+          Theme(data: ArcaneTheme.neon.preferences(dark: true), child: label),
+        ).isDark,
         isTrue,
       );
       void checkRows(NullableIndexedWidgetBuilder row) {
@@ -120,13 +138,64 @@ void main() {
     },
   );
 
-  test('disclosure branches follow widget settings and stay off in groups', () {
-    const title = Text('Summary'), body = Text('Body');
-    final context = BuildContext(
+  test('a theme provider notifies only when a setting changes', () {
+    final BuildContext root = BuildContext(
       (_) => null,
       services: PlatformServices(),
       confirm: (_, _) async => false,
       notify: (_) {},
+    );
+    ArcaneThemeProvider provider({
+      ArcaneTheme theme = ArcaneTheme.studio,
+      Brightness brightness = Brightness.dark,
+      bool highContrast = false,
+      bool reduceMotion = false,
+    }) => ArcaneThemeProvider(
+      theme: theme,
+      brightness: brightness,
+      highContrast: highContrast,
+      reduceMotion: reduceMotion,
+      child: Text('Body'),
+    );
+    final StateBinding binding = StateBinding(
+      provider(),
+      root,
+      (void Function() change) => change(),
+    );
+    addTearDown(binding.dispose);
+    Theme before = binding.build() as Theme;
+    bool notifies(ArcaneThemeProvider next) {
+      binding.update(next);
+      final Theme after = binding.build() as Theme;
+      final bool changed = after.updateShouldNotify(before);
+      expect(identical(after.data, before.data), !changed);
+      before = after;
+      return changed;
+    }
+
+    expect(notifies(provider()), isFalse);
+    expect(notifies(provider(theme: ArcaneTheme.neon)), isTrue);
+    expect(notifies(provider(theme: ArcaneTheme.neon)), isFalse);
+    expect(notifies(provider(brightness: Brightness.light)), isTrue);
+    expect(notifies(provider(highContrast: true)), isTrue);
+    expect(
+      notifies(provider(highContrast: true, brightness: Brightness.light)),
+      isTrue,
+    );
+    expect(notifies(provider(reduceMotion: true)), isTrue);
+    expect(notifies(provider(reduceMotion: true)), isFalse);
+  });
+
+  test('disclosure branches follow widget settings and stay off in groups', () {
+    const title = Text('Summary'), body = Text('Body');
+    BuildContext themed(ArcaneTheme theme) => BuildContext(
+      (Type type) => type == Theme ? Theme(data: theme, child: body) : null,
+      services: PlatformServices(),
+      confirm: (_, _) async => false,
+      notify: (_) {},
+    );
+    final BuildContext context = themed(
+      const ArcaneTheme('Plain', columns: ArcaneTheme.grid),
     );
     final binding = StateBinding(
       const ArcaneDisclosure(summary: title, child: body),
@@ -134,7 +203,10 @@ void main() {
       (change) => change(),
     );
     addTearDown(binding.dispose);
-    List<Widget> parts() => (binding.build() as Collection).children;
+    List<Widget> parts() => [
+      for (final widget in nested(binding.build(), context))
+        if (widget is DisclosureTrigger || widget is DisclosureContent) widget,
+    ];
     expect(parts(), hasLength(1));
     (parts().first as DisclosureTrigger).onPressed();
     expect((parts().last as DisclosureContent).showTreeLines, isTrue);
@@ -147,13 +219,15 @@ void main() {
     );
     final content = parts().last as DisclosureContent;
     expect(content.showTreeLines, isFalse);
-    expect(content.child, same(body));
+    expect((content.child as Text).data, body.data);
     const group = ArcaneDisclosureGroup(
       items: [ArcaneDisclosureItem(summary: title, content: body)],
     );
     expect(
-      ((group.build(context) as Collection).children.single as ArcaneDisclosure)
-          .showTreeLines,
+      nested(
+        group.build(context),
+        context,
+      ).whereType<ArcaneDisclosure>().single.showTreeLines,
       isFalse,
     );
     for (final item in const [
@@ -163,6 +237,21 @@ void main() {
     ]) {
       expect(item.showTreeLines, isTrue);
     }
+    // A panel of the product theme holds its text without a branch.
+    final BuildContext product = themed(ArcaneTheme.shadcn);
+    final StateBinding panel = StateBinding(
+      const ArcaneDisclosure(summary: title, open: true, child: body),
+      product,
+      (void Function() change) => change(),
+    );
+    addTearDown(panel.dispose);
+    expect(
+      nested(
+        panel.build(),
+        product,
+      ).whereType<DisclosureContent>().single.showTreeLines,
+      isFalse,
+    );
   });
 
   test('Ascii settings belong to the nearest scope and respect the theme', () {
@@ -246,8 +335,10 @@ void main() {
         (change) => change(),
       );
       addTearDown(binding.dispose);
-      List<ArcaneDisclosure> views() =>
-          (binding.build() as Collection).children.cast<ArcaneDisclosure>();
+      List<ArcaneDisclosure> views() => nested(
+        binding.build(),
+        context,
+      ).whereType<ArcaneDisclosure>().toList();
       expect(views().last.open, isTrue);
       views().first.onOpenChange!(true);
       binding.update(const ArcaneAccordion(items: [b, a]));
@@ -271,19 +362,18 @@ void main() {
                 ? (index, next) => requests.add((index, next))
                 : null,
           );
-      final binding = StateBinding(
-        rows(),
-        BuildContext(
-          (_) => null,
-          services: PlatformServices(),
-          confirm: (_, _) async => false,
-          notify: (_) {},
-        ),
-        (change) => change(),
+      final context = BuildContext(
+        (_) => null,
+        services: PlatformServices(),
+        confirm: (_, _) async => false,
+        notify: (_) {},
       );
+      final binding = StateBinding(rows(), context, (change) => change());
       addTearDown(binding.dispose);
-      List<ArcaneDisclosure> views() =>
-          (binding.build() as Collection).children.cast<ArcaneDisclosure>();
+      List<ArcaneDisclosure> views() => nested(
+        binding.build(),
+        context,
+      ).whereType<ArcaneDisclosure>().toList();
       List<bool> expanded() => views().map((row) => row.open).toList();
       expect(expanded(), [true, true]);
       final removed = views().last.onOpenChange!;
