@@ -7,3 +7,15 @@ dependencies:
   arcane_ui_jaspr: 0.1.0-beta.1
   jaspr: 0.23.5
   web: ^1.1.1
+# pub.dev still has the versions before the ten themes.
+dependency_overrides:
+  arcane_ui:
+    path: ../..
+  arcane_ui_theme:
+    git:
+      url: https://github.com/TimeZone-LLC/arcane_ui_theme.git
+      ref: f688db2a4f629b8ff1de9fc5078ae7f4ca8fa903
+  arcane_ui_jaspr:
+    git:
+      url: https://github.com/TimeZone-LLC/arcane_ui_jaspr.git
+      ref: 0267fd4a8204d0797bbb9b913411004d861e77f3
