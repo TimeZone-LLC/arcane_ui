@@ -53,3 +53,6 @@ export 'package:arcane_ui/src/announcement.dart';
 export 'package:arcane_ui/src/gallery.dart';
 export 'package:arcane_ui/src/minimalism.dart';
 export 'package:arcane_ui/src/reading_time.dart';
+export 'package:arcane_ui/src/style_values.dart' hide sameItems;
+export 'package:arcane_ui/src/box_style.dart';
+export 'package:arcane_ui/src/styled_box.dart';

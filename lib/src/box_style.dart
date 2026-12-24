@@ -1,0 +1,544 @@
+import 'package:arcane_ui/src/cards.dart' show BoxFit;
+import 'package:arcane_ui/src/style_values.dart';
+import 'package:arcane_ui/src/widgets.dart';
+import 'package:meta/meta.dart';
+
+part 'box_when.dart';
+
+enum BoxDisplay {
+  block('block'),
+  inline('inline'),
+  inlineBlock('inline-block'),
+  flex('flex'),
+  inlineFlex('inline-flex'),
+  grid('grid'),
+  none('none');
+
+  final String css;
+  const BoxDisplay(this.css);
+}
+
+enum BoxAlign {
+  start('flex-start'),
+  end('flex-end'),
+  center('center'),
+  stretch('stretch'),
+  baseline('baseline'),
+  spaceBetween('space-between'),
+  spaceAround('space-around'),
+  spaceEvenly('space-evenly');
+
+  final String css;
+  const BoxAlign(this.css);
+}
+
+enum BoxPosition { flow, relative, absolute, fixed, sticky }
+
+enum BoxOverflow { visible, hidden, clip, auto, scroll }
+
+/// How the words of a paragraph are spread over its lines.
+enum LineFilling { greedy, balance, pretty }
+
+/// Whether a word that is wider than its line may break.
+enum WordBreaking { normal, breakWord, anywhere }
+
+/// Where an inline box sits in its line, or the content of a cell in its row.
+enum LineSeat { baseline, top, middle, bottom }
+
+enum BoxCursor { normal, pointer, text, grab, grabbing, notAllowed, zoomIn }
+
+enum TextPicking { auto, none, all }
+
+/// The drags that the page keeps for itself on a touch screen.
+enum TouchPanning { auto, vertical, horizontal, none }
+
+enum TableLines { separate, collapse }
+
+/// The look of a [StyledBox]. A null field leaves the value to an earlier
+/// style, to the text around the box, or to the plain box itself.
+///
+/// The changes in [on] apply after the fields of the style, in their order.
+/// A style that comes later in [StyledBox.styles] wins over both.
+@immutable
+class BoxStyle {
+  final BoxDisplay? display;
+  final FlexDirection? direction;
+
+  /// Lets a flex row continue on the next line.
+  final bool? wrap;
+
+  /// Placement of the children across the main direction, or in the rows of a
+  /// grid.
+  final BoxAlign? align;
+
+  /// Placement along the main direction, or of the columns of a grid.
+  final BoxAlign? justify;
+  final BoxAlign? alignContent;
+  final BoxAlign? justifyItems;
+  final BoxAlign? alignSelf;
+  final BoxAlign? justifySelf;
+  final Length? rowGap;
+  final Length? columnGap;
+  final double? grow;
+  final double? shrink;
+  final Length? basis;
+  final int? order;
+  final List<Track>? columns;
+  final List<Track>? rows;
+
+  /// Names the cells of each row, such as `['name name', 'state uptime']`.
+  final List<String>? areas;
+  final String? area;
+  final GridSpan? column;
+  final GridSpan? row;
+
+  /// Fills a grid column by column.
+  final bool? fillByColumn;
+  final Track? autoColumns;
+  final Track? autoRows;
+
+  /// Flows the children down one column and on to the next.
+  final int? newspaperColumns;
+
+  /// Never splits the box between two newspaper columns.
+  final bool? keepWhole;
+  final BoxPosition? position;
+  final Length? top;
+  final Length? right;
+  final Length? bottom;
+  final Length? left;
+
+  /// Boxes with a higher layer cover the others.
+  final int? layer;
+  final Length? width;
+  final Length? height;
+  final Length? minWidth;
+  final Length? minHeight;
+  final Length? maxWidth;
+  final Length? maxHeight;
+  final double? aspectRatio;
+  final Insets? margin;
+  final Insets? padding;
+  final BoxOverflow? overflowX;
+  final BoxOverflow? overflowY;
+
+  /// False hides the bars of a box that scrolls.
+  final bool? scrollbars;
+
+  /// Keeps the page still when a scroll reaches the end of the box.
+  final bool? holdsScroll;
+  final Insets? scrollMargin;
+  final Insets? scrollPadding;
+  final Color? background;
+
+  /// Pictures and gradients over [background]. The first one is on top.
+  final List<BoxFill>? fills;
+  final BoxLines? border;
+  final BoxCorners? corners;
+  final List<Shade>? shadows;
+  final BoxLine? outline;
+
+  /// Pixels between the box and its outline.
+  final double? outlineGap;
+  final double? opacity;
+
+  /// False hides the box and keeps its place.
+  final bool? visible;
+  final BoxFilter? filter;
+  final BoxFilter? backdrop;
+
+  /// Shows the box only where every picture is opaque.
+  final List<BoxFill>? mask;
+  final List<BoxTransform>? transform;
+
+  /// Moves the box apart from [transform], which can then change on its own.
+  final Shift? shift;
+
+  /// The point that a turn or zoom leaves in place.
+  final Alignment? pivot;
+
+  /// Hides the box from sight and keeps it for screen readers.
+  final bool? clipped;
+
+  /// How a picture fills its box.
+  final BoxFit? fit;
+
+  /// The point of the picture that stays in sight when [fit] cuts it.
+  final Shift? fitPoint;
+  final Color? color;
+  final List<String>? fonts;
+  final Length? fontSize;
+
+  /// From 100 to 900.
+  final int? weight;
+  final FontStyle? slant;
+
+  /// Line height as a multiple of the font size.
+  final double? leading;
+  final Length? tracking;
+  final bool? tabularFigures;
+  final TextAlign? textAlign;
+  final TextTransform? textTransform;
+  final WhiteSpace? whiteSpace;
+  final LineFilling? lineFilling;
+  final WordBreaking? wordBreaking;
+  final bool? ellipsis;
+  final int? maxLines;
+  final TextDecoration? decoration;
+  final Color? decorationColor;
+
+  /// Pixels between the text and its underline.
+  final double? decorationGap;
+  final double? decorationWidth;
+  final LineSeat? lineSeat;
+  final BoxCursor? cursor;
+  final TextPicking? textPicking;
+  final bool? catchesPointer;
+  final TouchPanning? touchPanning;
+  final List<BoxTransition>? transitions;
+  final BoxAnimation? animation;
+  final BoxFold? fold;
+
+  /// Names the box for [BoxWhen.boxAtLeast] and [BoxWhen.boxAtMost]. An empty
+  /// name serves any query that gives none.
+  final String? container;
+  final TableLines? tableLines;
+  final bool? fixedColumns;
+
+  final List<BoxOn> on;
+
+  const BoxStyle({
+    this.display,
+    this.direction,
+    this.wrap,
+    this.align,
+    this.justify,
+    this.alignContent,
+    this.justifyItems,
+    this.alignSelf,
+    this.justifySelf,
+    this.rowGap,
+    this.columnGap,
+    this.grow,
+    this.shrink,
+    this.basis,
+    this.order,
+    this.columns,
+    this.rows,
+    this.areas,
+    this.area,
+    this.column,
+    this.row,
+    this.fillByColumn,
+    this.autoColumns,
+    this.autoRows,
+    this.newspaperColumns,
+    this.keepWhole,
+    this.position,
+    this.top,
+    this.right,
+    this.bottom,
+    this.left,
+    this.layer,
+    this.width,
+    this.height,
+    this.minWidth,
+    this.minHeight,
+    this.maxWidth,
+    this.maxHeight,
+    this.aspectRatio,
+    this.margin,
+    this.padding,
+    this.overflowX,
+    this.overflowY,
+    this.scrollbars,
+    this.holdsScroll,
+    this.scrollMargin,
+    this.scrollPadding,
+    this.background,
+    this.fills,
+    this.border,
+    this.corners,
+    this.shadows,
+    this.outline,
+    this.outlineGap,
+    this.opacity,
+    this.visible,
+    this.filter,
+    this.backdrop,
+    this.mask,
+    this.transform,
+    this.shift,
+    this.pivot,
+    this.clipped,
+    this.fit,
+    this.fitPoint,
+    this.color,
+    this.fonts,
+    this.fontSize,
+    this.weight,
+    this.slant,
+    this.leading,
+    this.tracking,
+    this.tabularFigures,
+    this.textAlign,
+    this.textTransform,
+    this.whiteSpace,
+    this.lineFilling,
+    this.wordBreaking,
+    this.ellipsis,
+    this.maxLines,
+    this.decoration,
+    this.decorationColor,
+    this.decorationGap,
+    this.decorationWidth,
+    this.lineSeat,
+    this.cursor,
+    this.textPicking,
+    this.catchesPointer,
+    this.touchPanning,
+    this.transitions,
+    this.animation,
+    this.fold,
+    this.container,
+    this.tableLines,
+    this.fixedColumns,
+    this.on = const [],
+  });
+
+  /// Hidden from sight and still read aloud.
+  static const BoxStyle spokenOnly = BoxStyle(
+    position: BoxPosition.absolute,
+    width: Length.px(1),
+    height: Length.px(1),
+    overflowX: BoxOverflow.hidden,
+    overflowY: BoxOverflow.hidden,
+    clipped: true,
+    whiteSpace: WhiteSpace.nowrap,
+  );
+
+  /// The fields of [other] over those of this style. The changes of both stay
+  /// out of the result, since they depend on their place in the order.
+  BoxStyle under(BoxStyle other) => BoxStyle(
+    display: other.display ?? display,
+    direction: other.direction ?? direction,
+    wrap: other.wrap ?? wrap,
+    align: other.align ?? align,
+    justify: other.justify ?? justify,
+    alignContent: other.alignContent ?? alignContent,
+    justifyItems: other.justifyItems ?? justifyItems,
+    alignSelf: other.alignSelf ?? alignSelf,
+    justifySelf: other.justifySelf ?? justifySelf,
+    rowGap: other.rowGap ?? rowGap,
+    columnGap: other.columnGap ?? columnGap,
+    grow: other.grow ?? grow,
+    shrink: other.shrink ?? shrink,
+    basis: other.basis ?? basis,
+    order: other.order ?? order,
+    columns: other.columns ?? columns,
+    rows: other.rows ?? rows,
+    areas: other.areas ?? areas,
+    area: other.area ?? area,
+    column: other.column ?? column,
+    row: other.row ?? row,
+    fillByColumn: other.fillByColumn ?? fillByColumn,
+    autoColumns: other.autoColumns ?? autoColumns,
+    autoRows: other.autoRows ?? autoRows,
+    newspaperColumns: other.newspaperColumns ?? newspaperColumns,
+    keepWhole: other.keepWhole ?? keepWhole,
+    position: other.position ?? position,
+    top: other.top ?? top,
+    right: other.right ?? right,
+    bottom: other.bottom ?? bottom,
+    left: other.left ?? left,
+    layer: other.layer ?? layer,
+    width: other.width ?? width,
+    height: other.height ?? height,
+    minWidth: other.minWidth ?? minWidth,
+    minHeight: other.minHeight ?? minHeight,
+    maxWidth: other.maxWidth ?? maxWidth,
+    maxHeight: other.maxHeight ?? maxHeight,
+    aspectRatio: other.aspectRatio ?? aspectRatio,
+    margin: margin?.merge(other.margin) ?? other.margin,
+    padding: padding?.merge(other.padding) ?? other.padding,
+    overflowX: other.overflowX ?? overflowX,
+    overflowY: other.overflowY ?? overflowY,
+    scrollbars: other.scrollbars ?? scrollbars,
+    holdsScroll: other.holdsScroll ?? holdsScroll,
+    scrollMargin: scrollMargin?.merge(other.scrollMargin) ?? other.scrollMargin,
+    scrollPadding:
+        scrollPadding?.merge(other.scrollPadding) ?? other.scrollPadding,
+    background: other.background ?? background,
+    fills: other.fills ?? fills,
+    border: border?.merge(other.border) ?? other.border,
+    corners: corners?.merge(other.corners) ?? other.corners,
+    shadows: other.shadows ?? shadows,
+    outline: other.outline ?? outline,
+    outlineGap: other.outlineGap ?? outlineGap,
+    opacity: other.opacity ?? opacity,
+    visible: other.visible ?? visible,
+    filter: other.filter ?? filter,
+    backdrop: other.backdrop ?? backdrop,
+    mask: other.mask ?? mask,
+    transform: other.transform ?? transform,
+    shift: other.shift ?? shift,
+    pivot: other.pivot ?? pivot,
+    clipped: other.clipped ?? clipped,
+    fit: other.fit ?? fit,
+    fitPoint: other.fitPoint ?? fitPoint,
+    color: other.color ?? color,
+    fonts: other.fonts ?? fonts,
+    fontSize: other.fontSize ?? fontSize,
+    weight: other.weight ?? weight,
+    slant: other.slant ?? slant,
+    leading: other.leading ?? leading,
+    tracking: other.tracking ?? tracking,
+    tabularFigures: other.tabularFigures ?? tabularFigures,
+    textAlign: other.textAlign ?? textAlign,
+    textTransform: other.textTransform ?? textTransform,
+    whiteSpace: other.whiteSpace ?? whiteSpace,
+    lineFilling: other.lineFilling ?? lineFilling,
+    wordBreaking: other.wordBreaking ?? wordBreaking,
+    ellipsis: other.ellipsis ?? ellipsis,
+    maxLines: other.maxLines ?? maxLines,
+    decoration: other.decoration ?? decoration,
+    decorationColor: other.decorationColor ?? decorationColor,
+    decorationGap: other.decorationGap ?? decorationGap,
+    decorationWidth: other.decorationWidth ?? decorationWidth,
+    lineSeat: other.lineSeat ?? lineSeat,
+    cursor: other.cursor ?? cursor,
+    textPicking: other.textPicking ?? textPicking,
+    catchesPointer: other.catchesPointer ?? catchesPointer,
+    touchPanning: other.touchPanning ?? touchPanning,
+    transitions: other.transitions ?? transitions,
+    animation: other.animation ?? animation,
+    fold: other.fold ?? fold,
+    container: other.container ?? container,
+    tableLines: other.tableLines ?? tableLines,
+    fixedColumns: other.fixedColumns ?? fixedColumns,
+  );
+
+  /// Every value in a fixed order, to compare styles and to name them.
+  List<Object?> get values => [
+    display,
+    direction,
+    wrap,
+    align,
+    justify,
+    alignContent,
+    justifyItems,
+    alignSelf,
+    justifySelf,
+    rowGap,
+    columnGap,
+    grow,
+    shrink,
+    basis,
+    order,
+    columns,
+    rows,
+    areas,
+    area,
+    column,
+    row,
+    fillByColumn,
+    autoColumns,
+    autoRows,
+    newspaperColumns,
+    keepWhole,
+    position,
+    top,
+    right,
+    bottom,
+    left,
+    layer,
+    width,
+    height,
+    minWidth,
+    minHeight,
+    maxWidth,
+    maxHeight,
+    aspectRatio,
+    margin,
+    padding,
+    overflowX,
+    overflowY,
+    scrollbars,
+    holdsScroll,
+    scrollMargin,
+    scrollPadding,
+    background,
+    fills,
+    border,
+    corners,
+    shadows,
+    outline,
+    outlineGap,
+    opacity,
+    visible,
+    filter,
+    backdrop,
+    mask,
+    transform,
+    shift,
+    pivot,
+    clipped,
+    fit,
+    fitPoint,
+    color,
+    fonts,
+    fontSize,
+    weight,
+    slant,
+    leading,
+    tracking,
+    tabularFigures,
+    textAlign,
+    textTransform,
+    whiteSpace,
+    lineFilling,
+    wordBreaking,
+    ellipsis,
+    maxLines,
+    decoration,
+    decorationColor,
+    decorationGap,
+    decorationWidth,
+    lineSeat,
+    cursor,
+    textPicking,
+    catchesPointer,
+    touchPanning,
+    transitions,
+    animation,
+    fold,
+    container,
+    tableLines,
+    fixedColumns,
+  ];
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! BoxStyle || !sameItems(on, other.on)) return false;
+    final List<Object?> mine = values, theirs = other.values;
+    for (int i = 0; i < mine.length; i++) {
+      final Object? a = mine[i], b = theirs[i];
+      if (a is List<Object?> && b is List<Object?>) {
+        if (!sameItems(a, b)) return false;
+      } else if (a != b) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    Object.hashAll([
+      for (final Object? value in values)
+        value is List<Object?> ? Object.hashAll(value) : value,
+    ]),
+    Object.hashAll(on),
+  );
+}
