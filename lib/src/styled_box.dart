@@ -1,4 +1,5 @@
 import 'package:arcane_ui/src/box_style.dart';
+import 'package:arcane_ui/src/page_window.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/typography.dart';
 import 'package:arcane_ui/src/widgets.dart' show TextInputType;
@@ -221,7 +222,16 @@ class StyledBox extends Widget {
   /// Opens the link in a new tab, without a way back to this page.
   final bool newTab;
   final VoidCallback? onTap;
+
+  /// Runs for a press anywhere else on the page.
+  final VoidCallback? onTapOutside;
+
+  /// Follows a pointer that can rest over the box. A finger cannot.
   final ValueChanged<bool>? onHover;
+  final BoxDrag? drag;
+
+  /// Whether the pointer can drag a copy of the link out of the page.
+  final bool draggable;
 
   /// Follows the focus of the box and everything in it.
   final ValueChanged<bool>? onFocus;
@@ -251,6 +261,10 @@ class StyledBox extends Widget {
   final String? labelFor;
   final int columnSpan, rowSpan;
 
+  /// The number in front of a box with the tag [BoxTag.li] where its marker is
+  /// [BoxMarker.number]. Without it the box counts on from the one before.
+  final int? number;
+
   const StyledBox({
     this.tag = BoxTag.div,
     this.styles = const [],
@@ -261,7 +275,10 @@ class StyledBox extends Widget {
     this.href,
     this.newTab = false,
     this.onTap,
+    this.onTapOutside,
     this.onHover,
+    this.drag,
+    this.draggable = true,
     this.onFocus,
     this.onKey,
     this.tabIndex,
@@ -274,6 +291,7 @@ class StyledBox extends Widget {
     this.labelFor,
     this.columnSpan = 1,
     this.rowSpan = 1,
+    this.number,
     super.key,
   }) : assert(href == null || tag == BoxTag.a);
 
@@ -326,6 +344,9 @@ class StyledImage extends Widget {
 
   /// Whether the pointer can drag a copy of the picture out of the page.
   final bool draggable;
+
+  /// Runs once the picture is there, also if it came from a cache.
+  final VoidCallback? onLoaded;
   final List<BoxStyle> styles;
   const StyledImage(
     this.source, {
@@ -336,6 +357,7 @@ class StyledImage extends Widget {
     this.lazy = false,
     this.urgent = false,
     this.draggable = true,
+    this.onLoaded,
     this.styles = const [],
     super.key,
   });
@@ -449,6 +471,9 @@ class StyledPage extends Widget {
 
   /// Follows the keys that no box on the page has used.
   final KeyHandler? onKey;
+
+  /// Null leaves every link to the platform.
+  final PageRoutes? routes;
   final Widget child;
   const StyledPage({
     required this.style,
@@ -459,6 +484,7 @@ class StyledPage extends Widget {
     this.dark = false,
     this.scrollInset = 0,
     this.onKey,
+    this.routes,
     super.key,
   });
 }

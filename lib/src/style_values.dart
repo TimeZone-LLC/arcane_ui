@@ -563,6 +563,35 @@ final class PictureFill extends BoxFill {
   int get hashCode => Object.hash(source, place);
 }
 
+/// A line drawing, like a [StyledDrawing] behind the content of a box.
+final class DrawingFill extends BoxFill {
+  /// The outlines in the notation of an SVG path.
+  final List<String> paths;
+
+  /// The side of the square that [paths] are drawn in.
+  final double grid;
+  final double stroke;
+  final Color color;
+  const DrawingFill(
+    this.paths, {
+    this.grid = 24,
+    this.stroke = 2,
+    this.color = const Color(0xff000000),
+    FillPlace place = const FillPlace.contain(),
+  }) : super(place);
+  @override
+  bool operator ==(Object other) =>
+      other is DrawingFill &&
+      sameItems(paths, other.paths) &&
+      grid == other.grid &&
+      stroke == other.stroke &&
+      color == other.color &&
+      place == other.place;
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(paths), grid, stroke, color, place);
+}
+
 @immutable
 class BoxFilter {
   final double blur, brightness, contrast, grayscale, saturation;
@@ -814,3 +843,6 @@ class GridSpan {
   @override
   int get hashCode => Object.hash(line, end, cells);
 }
+
+/// The mark in front of a list item.
+enum BoxMarker { none, disc, circle, square, number }

@@ -187,8 +187,8 @@ class BoxStyle {
   final TextDecoration? decoration;
   final Color? decorationColor;
 
-  /// Pixels between the text and its underline.
-  final double? decorationGap;
+  /// The distance between the text and its underline.
+  final Length? decorationGap;
   final double? decorationWidth;
   final LineSeat? lineSeat;
   final BoxCursor? cursor;
@@ -202,6 +202,11 @@ class BoxStyle {
   /// Names the box for [BoxWhen.boxAtLeast] and [BoxWhen.boxAtMost]. An empty
   /// name serves any query that gives none.
   final String? container;
+
+  /// The mark of a box with the tag [BoxTag.li], in the margin on its left.
+  /// The boxes inside inherit it.
+  final BoxMarker? marker;
+  final Color? markerColor;
   final TableLines? tableLines;
   final bool? fixedColumns;
 
@@ -301,6 +306,8 @@ class BoxStyle {
     this.animation,
     this.fold,
     this.container,
+    this.marker,
+    this.markerColor,
     this.tableLines,
     this.fixedColumns,
     this.on = const [],
@@ -414,6 +421,8 @@ class BoxStyle {
     animation: other.animation ?? animation,
     fold: other.fold ?? fold,
     container: other.container ?? container,
+    marker: other.marker ?? marker,
+    markerColor: other.markerColor ?? markerColor,
     tableLines: other.tableLines ?? tableLines,
     fixedColumns: other.fixedColumns ?? fixedColumns,
   );
@@ -513,6 +522,8 @@ class BoxStyle {
     animation,
     fold,
     container,
+    marker,
+    markerColor,
     tableLines,
     fixedColumns,
   ];

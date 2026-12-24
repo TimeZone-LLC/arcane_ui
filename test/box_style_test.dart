@@ -154,4 +154,25 @@ void main() {
       isFalse,
     );
   });
+
+  test('a list marker and its color merge on their own', () {
+    const BoxStyle list = BoxStyle(marker: BoxMarker.number);
+    final BoxStyle merged = list.under(
+      const BoxStyle(markerColor: Color(0xff9d9d9d)),
+    );
+    expect(merged.marker, BoxMarker.number);
+    expect(merged.markerColor, const Color(0xff9d9d9d));
+    expect(list == const BoxStyle(marker: BoxMarker.disc), isFalse);
+  });
+
+  test('drawing fills compare by what they draw', () {
+    DrawingFill arrow(String path) => DrawingFill([path, 'M7 17 17 7']);
+    expect(arrow('M7 7h10v10'), arrow('M7 7h10v10'));
+    expect(arrow('M7 7h10v10') == arrow('M7 7h10'), isFalse);
+    expect(
+      const DrawingFill(['M7 7h10']) ==
+          const DrawingFill(['M7 7h10'], stroke: 3),
+      isFalse,
+    );
+  });
 }
