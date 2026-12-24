@@ -6,7 +6,7 @@ Shared Dart widgets, lifecycle, layouts, navigation and Ascii scenes for Arcane 
 
 Build screens from `StatelessWidget` or `StatefulWidget`. Keep a stable `ValueKey` on each editable record. Use `LayoutBuilder` for local width decisions and `ResponsiveGrid` for columns. Import this package in the shared app and choose an adapter in each host.
 
-Version 0.5.0 targets Dart 3.13. Use the same version of every Arcane UI package across the shared app and hosts. The 0.1.0 preview ran under Wine as a cross-compiled Windows x64 build. Version 0.5.0 has not been tested on Windows or on a physical phone.
+Version 0.6.0 targets Dart 3.13. Use the same version of every Arcane UI package across the shared app and hosts. The 0.1.0 preview ran under Wine as a cross-compiled Windows x64 build. Version 0.6.0 has not been tested on Windows or on a physical phone.
 
 ## Development
 
@@ -25,7 +25,7 @@ To start an app from the command line, install Dart and Flutter and run
 
 ```sh
 dart pub global activate jaspr_cli 0.23.5
-dart pub global activate arcane_ui_cli 0.5.0
+dart pub global activate arcane_ui_cli 0.6.0
 arcane create my_app
 ```
 
