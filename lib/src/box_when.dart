@@ -45,6 +45,9 @@ enum BoxDevice {
   forcedColors,
   dark,
   print,
+
+  /// A web page whose scripts do not run.
+  scriptless,
 }
 
 @immutable
@@ -89,6 +92,7 @@ sealed class BoxWhen {
   static const BoxWhen forcedColors = DeviceIs(BoxDevice.forcedColors);
   static const BoxWhen dark = DeviceIs(BoxDevice.dark);
   static const BoxWhen print = DeviceIs(BoxDevice.print);
+  static const BoxWhen scriptless = DeviceIs(BoxDevice.scriptless);
 }
 
 final class WindowAtLeast extends BoxWhen {
