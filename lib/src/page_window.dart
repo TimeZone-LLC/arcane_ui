@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/styled_box.dart';
+import 'package:arcane_ui/src/widgets.dart';
 
 /// Where a box is in the window, from its upper left corner.
 class BoxArea {
@@ -76,6 +78,10 @@ abstract interface class PageWindow {
   /// with a negative step at the last one. At an end it stays, or goes on at
   /// the other end if it [wraps].
   void moveFocus(List<String> ids, int step, {bool wraps = false});
+
+  /// Follows the keys that no box on the page has used, ahead of the page
+  /// itself. The last one to follow comes first. The result ends that.
+  VoidCallback onKey(KeyHandler handler);
 
   /// Keeps the page from scrolling. Its content stays in place where a
   /// scrollbar goes away.
@@ -158,10 +164,19 @@ class PointerSpot {
 class BoxDrag {
   /// How many pixels the pointer moves before it drags.
   final double slack;
+
+  /// The only direction that counts for the [slack], or null for both.
+  final Axis? along;
   final ValueChanged<PointerSpot>? onPress, onMove;
 
   /// Null where the drag was broken off, or where the pointer left the box
   /// before it began.
   final ValueChanged<PointerSpot?>? onRelease;
-  const BoxDrag({this.slack = 6, this.onPress, this.onMove, this.onRelease});
+  const BoxDrag({
+    this.slack = 6,
+    this.along,
+    this.onPress,
+    this.onMove,
+    this.onRelease,
+  });
 }

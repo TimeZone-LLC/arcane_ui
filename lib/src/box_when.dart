@@ -38,7 +38,14 @@ enum BoxState {
 }
 
 /// A preference or an ability of the device.
-enum BoxDevice { reducedMotion, coarsePointer, forcedColors, dark, print }
+enum BoxDevice {
+  reducedMotion,
+  reducedTransparency,
+  coarsePointer,
+  forcedColors,
+  dark,
+  print,
+}
 
 @immutable
 sealed class BoxWhen {
@@ -55,6 +62,11 @@ sealed class BoxWhen {
 
   /// A state of a box around this one that has the name in its groups.
   const factory BoxWhen.around(String group, BoxState state) = GroupIs;
+
+  /// A state of a box inside this one that has the name in its groups. With
+  /// [of] it may be anywhere in a box around this one that has that name.
+  const factory BoxWhen.inside(String group, BoxState state, {String? of}) =
+      PartIs;
   const factory BoxWhen.all(List<BoxWhen> of) = WhenAll;
   const factory BoxWhen.any(List<BoxWhen> of) = WhenAny;
   const factory BoxWhen.not(BoxWhen of) = WhenNot;
@@ -70,6 +82,9 @@ sealed class BoxWhen {
   static const BoxWhen checked = BoxIs(BoxState.checked);
   static const BoxWhen invalid = BoxIs(BoxState.invalid);
   static const BoxWhen reducedMotion = DeviceIs(BoxDevice.reducedMotion);
+  static const BoxWhen reducedTransparency = DeviceIs(
+    BoxDevice.reducedTransparency,
+  );
   static const BoxWhen coarsePointer = DeviceIs(BoxDevice.coarsePointer);
   static const BoxWhen forcedColors = DeviceIs(BoxDevice.forcedColors);
   static const BoxWhen dark = DeviceIs(BoxDevice.dark);
@@ -140,6 +155,21 @@ final class GroupIs extends BoxWhen {
       other is GroupIs && group == other.group && state == other.state;
   @override
   int get hashCode => Object.hash(GroupIs, group, state);
+}
+
+final class PartIs extends BoxWhen {
+  final String group;
+  final BoxState state;
+  final String? of;
+  const PartIs(this.group, this.state, {this.of});
+  @override
+  bool operator ==(Object other) =>
+      other is PartIs &&
+      group == other.group &&
+      state == other.state &&
+      of == other.of;
+  @override
+  int get hashCode => Object.hash(PartIs, group, state, of);
 }
 
 final class DeviceIs extends BoxWhen {

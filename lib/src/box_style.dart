@@ -127,8 +127,9 @@ class BoxStyle {
   /// False hides the bars of a box that scrolls.
   final bool? scrollbars;
 
-  /// Keeps the page still when a scroll reaches the end of the box.
-  final bool? holdsScroll;
+  /// Keeps the page still when a scroll in this direction reaches the end of
+  /// the box, or when the box has nothing to scroll.
+  final bool? holdsScrollX, holdsScrollY;
   final Insets? scrollMargin;
   final Insets? scrollPadding;
   final Color? background;
@@ -262,7 +263,8 @@ class BoxStyle {
     this.overflowX,
     this.overflowY,
     this.scrollbars,
-    this.holdsScroll,
+    this.holdsScrollX,
+    this.holdsScrollY,
     this.scrollMargin,
     this.scrollPadding,
     this.background,
@@ -376,7 +378,8 @@ class BoxStyle {
     overflowX: other.overflowX ?? overflowX,
     overflowY: other.overflowY ?? overflowY,
     scrollbars: other.scrollbars ?? scrollbars,
-    holdsScroll: other.holdsScroll ?? holdsScroll,
+    holdsScrollX: other.holdsScrollX ?? holdsScrollX,
+    holdsScrollY: other.holdsScrollY ?? holdsScrollY,
     scrollMargin: scrollMargin?.merge(other.scrollMargin) ?? other.scrollMargin,
     scrollPadding:
         scrollPadding?.merge(other.scrollPadding) ?? other.scrollPadding,
@@ -478,7 +481,8 @@ class BoxStyle {
     overflowX,
     overflowY,
     scrollbars,
-    holdsScroll,
+    holdsScrollX,
+    holdsScrollY,
     scrollMargin,
     scrollPadding,
     background,
