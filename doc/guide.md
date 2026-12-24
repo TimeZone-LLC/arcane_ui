@@ -121,6 +121,59 @@ const Theme(
 
 The nearest theme supplies the controls’ appearance. Remove this wrapper when the list should follow the dashboard picker again. For custom controls, read `context.theme` during the build so changes reach the widget. The [theme guide](../arcane_ui_theme/) covers presets, brightness, contrast and reduced motion.
 
+## Draw your own look
+
+A website with its own design needs none of the themes. Build it from `StyledBox`. Each box takes an HTML tag and a list of `BoxStyle` values, and later styles win over earlier ones. The web renderer writes them as CSS rules, so columns and hover colors are right before the scripts load. The Flutter renderer lays out the same values itself.
+
+```dart
+const Color ink = Color(0xff1d1a16);
+
+const BoxStyle plans = BoxStyle(
+  display: BoxDisplay.grid,
+  columns: Track.one,
+  rowGap: Length.px(16),
+  columnGap: Length.px(16),
+  on: [BoxOn(BoxWhen.atLeast(768), BoxStyle(columns: Track.two))],
+);
+
+const BoxStyle plan = BoxStyle(
+  display: BoxDisplay.block,
+  padding: Insets.all(Length.px(24)),
+  border: BoxLines.all(BoxLine(1, Color(0xffd8d0c4))),
+  corners: BoxCorners.all(Length.px(6)),
+  color: ink,
+  on: [BoxOn(BoxWhen.hovered, BoxStyle(border: BoxLines.all(BoxLine(1, ink))))],
+);
+
+Widget planLink(String name, String price, String href) => StyledBox(
+  tag: BoxTag.a,
+  href: href,
+  styles: const [plan],
+  children: [
+    StyledBox(tag: BoxTag.h2, children: [TextRun(name)]),
+    TextRun(price),
+  ],
+);
+```
+
+`on` holds the changes for a condition. `BoxWhen` covers window and container widths, hover, focus, pressed and open boxes, and preferences such as reduced motion. A box can also follow another one: name that box in its `groups`, then use `BoxWhen.around` in a box within it or `BoxWhen.inside` in a box around it.
+
+Put a `StyledPage` at the root in place of a `Theme`. Its style fills the window, and `focus` draws the keyboard focus on every box that has no focus style of its own.
+
+```dart
+Widget page(Widget content) => StyledPage(
+  style: const BoxStyle(
+    background: Color(0xfffbf8f2),
+    color: ink,
+    fonts: ['Charter', 'Georgia', 'serif'],
+  ),
+  focus: const BoxStyle(outline: BoxLine(2, ink), outlineGap: 2),
+  child: content,
+);
+```
+
+`StyledImage`, `StyledDrawing` and `StyledField` cover pictures, vector drawings and text input. To scroll, measure or find a box from code, use `PageWindow.of(context)`. Choose column counts with `BoxWhen` and not with `LayoutBuilder`, because the server does not know the window of the visitor.
+
 ## Save progress on the device
 
 Use `context.services` to reach the current host. The following helper saves a count as a string under a book-specific key. Put it below the widget in the shared file.

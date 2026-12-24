@@ -119,8 +119,9 @@ abstract interface class PageWindow {
 /// with a `#name` leads to the box with that id.
 class PageRoutes {
   /// Draws the page at an address. The answer may take a while to come; the
-  /// page on screen and its address stay until then. False leaves the address
-  /// to the platform.
+  /// page on screen and its address stay until then, and a step to a place on
+  /// that page does not call the new one off. Of several addresses the last
+  /// one counts. False leaves the address to the platform.
   final FutureOr<bool> Function(Uri address) open;
 
   /// The id of the box that takes the focus after a change of page.
