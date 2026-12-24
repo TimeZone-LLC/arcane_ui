@@ -226,7 +226,8 @@ class StyledBox extends Widget {
   final String? relation;
   final VoidCallback? onTap;
 
-  /// Runs for a press anywhere else on the page.
+  /// Runs after a tap anywhere else on the page, once the boxes there have
+  /// had it. A finger that scrolls taps nothing.
   final VoidCallback? onTapOutside;
 
   /// Follows a pointer that can rest over the box. A finger cannot.
@@ -409,6 +410,10 @@ class StyledField extends Widget {
   /// What a browser may fill in, such as `email`, or `off`.
   final String? autocomplete;
   final bool spellcheck, autofocus, required, readOnly, disabled;
+
+  /// Shows a button that empties the field once it holds text. It needs the
+  /// type [TextInputType.search].
+  final bool clearable;
   final int? tabIndex;
   final ValueChanged<String>? onChanged, onSubmitted;
   final ValueChanged<bool>? onFocus;
@@ -432,6 +437,7 @@ class StyledField extends Widget {
     this.required = false,
     this.readOnly = false,
     this.disabled = false,
+    this.clearable = false,
     this.tabIndex,
     this.onChanged,
     this.onSubmitted,
@@ -441,7 +447,7 @@ class StyledField extends Widget {
     this.styles = const [],
     this.placeholderStyle,
     super.key,
-  });
+  }) : assert(!clearable || type == TextInputType.search);
 }
 
 /// Bare text in the look of the [StyledBox] around it.

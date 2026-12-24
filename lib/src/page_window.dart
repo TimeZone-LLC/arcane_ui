@@ -62,6 +62,9 @@ abstract interface class PageWindow {
   /// Follows whether any part of a box is in sight. The result ends that.
   VoidCallback watch(String id, ValueChanged<bool> onSight);
 
+  /// Whether anything on the page has the focus.
+  bool get hasFocus;
+
   /// Whether the focus shows, as it does after a key and not after a click.
   bool get showsFocus;
 
