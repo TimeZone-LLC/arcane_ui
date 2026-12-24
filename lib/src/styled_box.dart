@@ -343,7 +343,8 @@ class StyledImage extends Widget {
   final String alt;
 
   /// The pixels of the file. They keep its place free until it has loaded.
-  final double width, height;
+  /// Without them the page makes room once the file is there.
+  final double? width, height;
 
   /// Sharper files of the same picture.
   final List<ImageDensity> densities;
@@ -363,8 +364,8 @@ class StyledImage extends Widget {
   const StyledImage(
     this.source, {
     required this.alt,
-    required this.width,
-    required this.height,
+    this.width,
+    this.height,
     this.densities = const [],
     this.lazy = false,
     this.urgent = false,
