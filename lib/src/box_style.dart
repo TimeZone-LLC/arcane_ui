@@ -61,6 +61,8 @@ enum TableLines { separate, collapse }
 /// A style that comes later in [StyledBox.styles] wins over both.
 @immutable
 class BoxStyle {
+  static const String controlFont = 'control';
+
   final BoxDisplay? display;
   final FlexDirection? direction;
 
@@ -166,6 +168,9 @@ class BoxStyle {
   /// The point of the picture that stays in sight when [fit] cuts it.
   final Shift? fitPoint;
   final Color? color;
+
+  /// The first one that is there wins. [controlFont] alone gives a field the
+  /// font of the platform's own controls.
   final List<String>? fonts;
   final Length? fontSize;
 

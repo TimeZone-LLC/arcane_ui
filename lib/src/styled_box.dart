@@ -221,6 +221,9 @@ class StyledBox extends Widget {
 
   /// Opens the link in a new tab, without a way back to this page.
   final bool newTab;
+
+  /// What the linked page is to this one, such as `next` or `license`.
+  final String? relation;
   final VoidCallback? onTap;
 
   /// Runs for a press anywhere else on the page.
@@ -274,6 +277,7 @@ class StyledBox extends Widget {
     this.semantics = const BoxSemantics(),
     this.href,
     this.newTab = false,
+    this.relation,
     this.onTap,
     this.onTapOutside,
     this.onHover,
@@ -323,6 +327,13 @@ class StyledBox extends Widget {
        );
 }
 
+/// A file of a picture with [density] pixels per pixel of the page.
+class ImageDensity {
+  final double density;
+  final String source;
+  const ImageDensity(this.density, this.source);
+}
+
 /// A picture that looks the way its [styles] say and in no other way.
 class StyledImage extends Widget {
   final String source;
@@ -333,8 +344,8 @@ class StyledImage extends Widget {
   /// The pixels of the file. They keep its place free until it has loaded.
   final double width, height;
 
-  /// Sharper files of the same picture, by the pixel density they are for.
-  final Map<double, String> densities;
+  /// Sharper files of the same picture.
+  final List<ImageDensity> densities;
 
   /// Loads the picture once it comes near the window.
   final bool lazy;
@@ -353,7 +364,7 @@ class StyledImage extends Widget {
     required this.alt,
     required this.width,
     required this.height,
-    this.densities = const {},
+    this.densities = const [],
     this.lazy = false,
     this.urgent = false,
     this.draggable = true,
