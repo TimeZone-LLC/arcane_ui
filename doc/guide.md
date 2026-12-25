@@ -6,7 +6,7 @@ These examples use Dart 3.13.7 and Flutter 3.47.9. Install Flutter and put its `
 
 ```sh
 dart pub global activate jaspr_cli 0.23.5
-dart pub global activate arcane_ui_cli 0.6.0
+dart pub global activate arcane_ui_cli 0.6.1
 arcane doctor
 arcane create reading_room
 cd reading_room

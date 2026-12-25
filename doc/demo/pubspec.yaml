@@ -3,8 +3,8 @@ publish_to: none
 environment:
   sdk: ^3.13.0
 dependencies:
-  arcane_ui: 0.6.0
-  arcane_ui_jaspr: 0.6.0
+  arcane_ui: 0.6.1
+  arcane_ui_jaspr: 0.6.1
   jaspr: 0.23.5
   web: ^1.1.1
 dependency_overrides:
