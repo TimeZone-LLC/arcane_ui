@@ -45,7 +45,29 @@ enum WordBreaking { normal, breakWord, anywhere }
 /// Where an inline box sits in its line, or the content of a cell in its row.
 enum LineSeat { baseline, top, middle, bottom }
 
-enum BoxCursor { normal, pointer, text, grab, grabbing, notAllowed, zoomIn }
+enum BoxCursor {
+  normal,
+  pointer,
+  text,
+  grab,
+  grabbing,
+  notAllowed,
+  zoomIn,
+
+  /// Over something that can go anywhere on its ground.
+  move,
+
+  /// Over a ground where a press sets a point.
+  crosshair,
+
+  /// Over the edge between two columns, or between two rows.
+  resizeColumn,
+  resizeRow,
+
+  /// Over a corner: the top left and the bottom right one, or the other two.
+  resizeFalling,
+  resizeRising,
+}
 
 enum TextPicking { auto, none, all }
 
@@ -110,6 +132,11 @@ class BoxStyle {
   final Length? bottom;
   final Length? left;
 
+  /// The sides where a line of text begins and ends, which change places on a
+  /// page that reads from right to left. They win over [left] and [right]
+  /// unless a later style sets both of those.
+  final Length? start, end;
+
   /// Boxes with a higher layer cover the others.
   final int? layer;
   final Length? width;
@@ -130,6 +157,10 @@ class BoxStyle {
   /// Keeps the page still when a scroll in this direction reaches the end of
   /// the box, or when the box has nothing to scroll.
   final bool? holdsScrollX, holdsScrollY;
+
+  /// False leaves the scroll of the box as it is while something above the part
+  /// in sight changes. A browser otherwise moves it along with what shows.
+  final bool? anchorsScroll;
   final Insets? scrollMargin;
   final Insets? scrollPadding;
   final Color? background;
@@ -183,6 +214,10 @@ class BoxStyle {
   final double? leading;
   final Length? tracking;
   final bool? tabularFigures;
+
+  /// Behind the letters, the first one on top. [Shade.spread] and
+  /// [Shade.inset] have no effect there.
+  final List<Shade>? textShadows;
   final TextAlign? textAlign;
   final TextTransform? textTransform;
   final WhiteSpace? whiteSpace;
@@ -200,6 +235,11 @@ class BoxStyle {
   final BoxCursor? cursor;
   final TextPicking? textPicking;
   final bool? catchesPointer;
+
+  /// Keeps the colors and fills of the box and of what is in it when the reader
+  /// has the platform show other ones. This is for a color that is itself the
+  /// content, such as one to choose.
+  final bool? keepsColors;
   final TouchPanning? touchPanning;
   final List<BoxTransition>? transitions;
   final BoxAnimation? animation;
@@ -250,6 +290,8 @@ class BoxStyle {
     this.right,
     this.bottom,
     this.left,
+    this.start,
+    this.end,
     this.layer,
     this.width,
     this.height,
@@ -265,6 +307,7 @@ class BoxStyle {
     this.scrollbars,
     this.holdsScrollX,
     this.holdsScrollY,
+    this.anchorsScroll,
     this.scrollMargin,
     this.scrollPadding,
     this.background,
@@ -293,6 +336,7 @@ class BoxStyle {
     this.leading,
     this.tracking,
     this.tabularFigures,
+    this.textShadows,
     this.textAlign,
     this.textTransform,
     this.whiteSpace,
@@ -308,6 +352,7 @@ class BoxStyle {
     this.cursor,
     this.textPicking,
     this.catchesPointer,
+    this.keepsColors,
     this.touchPanning,
     this.transitions,
     this.animation,
@@ -331,9 +376,19 @@ class BoxStyle {
     whiteSpace: WhiteSpace.nowrap,
   );
 
-  /// The fields of [other] over those of this style. The changes of both stay
-  /// out of the result, since they depend on their place in the order.
-  BoxStyle under(BoxStyle other) => BoxStyle(
+  /// This style with [other] over it, as if one came after the other in
+  /// [StyledBox.styles].
+  BoxStyle under(BoxStyle other) => _under(
+    other,
+    on: [
+      for (final BoxOn change in on)
+        BoxOn(change.when, change.style.under(const BoxStyle()._under(other))),
+      ...other.on,
+    ],
+  );
+
+  /// The fields of [other] over those of this style.
+  BoxStyle _under(BoxStyle other, {List<BoxOn> on = const []}) => BoxStyle(
     display: other.display ?? display,
     direction: other.direction ?? direction,
     wrap: other.wrap ?? wrap,
@@ -365,6 +420,8 @@ class BoxStyle {
     right: other.right ?? right,
     bottom: other.bottom ?? bottom,
     left: other.left ?? left,
+    start: other._setsSides ? other.start : other.start ?? start,
+    end: other._setsSides ? other.end : other.end ?? end,
     layer: other.layer ?? layer,
     width: other.width ?? width,
     height: other.height ?? height,
@@ -380,6 +437,7 @@ class BoxStyle {
     scrollbars: other.scrollbars ?? scrollbars,
     holdsScrollX: other.holdsScrollX ?? holdsScrollX,
     holdsScrollY: other.holdsScrollY ?? holdsScrollY,
+    anchorsScroll: other.anchorsScroll ?? anchorsScroll,
     scrollMargin: scrollMargin?.merge(other.scrollMargin) ?? other.scrollMargin,
     scrollPadding:
         scrollPadding?.merge(other.scrollPadding) ?? other.scrollPadding,
@@ -409,6 +467,7 @@ class BoxStyle {
     leading: other.leading ?? leading,
     tracking: other.tracking ?? tracking,
     tabularFigures: other.tabularFigures ?? tabularFigures,
+    textShadows: other.textShadows ?? textShadows,
     textAlign: other.textAlign ?? textAlign,
     textTransform: other.textTransform ?? textTransform,
     whiteSpace: other.whiteSpace ?? whiteSpace,
@@ -424,6 +483,7 @@ class BoxStyle {
     cursor: other.cursor ?? cursor,
     textPicking: other.textPicking ?? textPicking,
     catchesPointer: other.catchesPointer ?? catchesPointer,
+    keepsColors: other.keepsColors ?? keepsColors,
     touchPanning: other.touchPanning ?? touchPanning,
     transitions: other.transitions ?? transitions,
     animation: other.animation ?? animation,
@@ -433,7 +493,37 @@ class BoxStyle {
     markerColor: other.markerColor ?? markerColor,
     tableLines: other.tableLines ?? tableLines,
     fixedColumns: other.fixedColumns ?? fixedColumns,
+    on: on,
   );
+
+  bool get _setsSides => left != null && right != null;
+
+  /// This style with [start] and [end] as the sides that they are in a text of
+  /// that direction. The changes in [on] stay out.
+  BoxStyle facing({required bool rightToLeft}) {
+    final Insets? margin = this.margin?.facing(rightToLeft: rightToLeft);
+    final Insets? padding = this.padding?.facing(rightToLeft: rightToLeft);
+    if (start == null &&
+        end == null &&
+        identical(margin, this.margin) &&
+        identical(padding, this.padding) &&
+        scrollMargin?.start == null &&
+        scrollMargin?.end == null &&
+        scrollPadding?.start == null &&
+        scrollPadding?.end == null) {
+      return this;
+    }
+    return _under(
+      BoxStyle(
+        left: rightToLeft ? end : start,
+        right: rightToLeft ? start : end,
+        margin: margin,
+        padding: padding,
+        scrollMargin: scrollMargin?.facing(rightToLeft: rightToLeft),
+        scrollPadding: scrollPadding?.facing(rightToLeft: rightToLeft),
+      ),
+    );
+  }
 
   /// Every value in a fixed order, to compare styles and to name them.
   List<Object?> get values => [
@@ -468,6 +558,8 @@ class BoxStyle {
     right,
     bottom,
     left,
+    start,
+    end,
     layer,
     width,
     height,
@@ -483,6 +575,7 @@ class BoxStyle {
     scrollbars,
     holdsScrollX,
     holdsScrollY,
+    anchorsScroll,
     scrollMargin,
     scrollPadding,
     background,
@@ -511,6 +604,7 @@ class BoxStyle {
     leading,
     tracking,
     tabularFigures,
+    textShadows,
     textAlign,
     textTransform,
     whiteSpace,
@@ -526,6 +620,7 @@ class BoxStyle {
     cursor,
     textPicking,
     catchesPointer,
+    keepsColors,
     touchPanning,
     transitions,
     animation,

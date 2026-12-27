@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:arcane_ui/src/files.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/styled_box.dart';
 import 'package:arcane_ui/src/widgets.dart';
@@ -26,10 +27,51 @@ abstract interface class PageScroll {
   double get width;
   double get height;
 
+  /// Where the part in sight is in the window.
+  BoxArea get area;
+
   void moveTo({double? x, double? y, bool smooth = false});
 
   /// Reports every scroll, whoever causes it. The result ends that.
   VoidCallback follow(VoidCallback onScroll);
+}
+
+/// One box of a page over the whole screen, without the page and the browser
+/// around it.
+///
+/// What lies outside of the box is out of sight, and so are the toasts there.
+/// Dialogs, menus and hints still come up over it. The box needs a ground of
+/// its own, or black shows through.
+abstract interface class PageFullScreen {
+  /// Whether the platform can do this at all.
+  bool get isSupported;
+
+  /// The box that fills the screen, or null.
+  String? get box;
+
+  /// Lets a box fill the screen. The platform allows it only in answer to a
+  /// press, and false says that it has refused.
+  Future<bool> enter(String id);
+  Future<void> leave();
+
+  /// Runs after each change, also when the reader leaves with a key of the
+  /// platform. The result ends that.
+  VoidCallback follow(VoidCallback onChange);
+}
+
+/// The full screen of a platform that has none for a box.
+class NoFullScreen implements PageFullScreen {
+  const NoFullScreen();
+  @override
+  bool get isSupported => false;
+  @override
+  String? get box => null;
+  @override
+  Future<bool> enter(String id) async => false;
+  @override
+  Future<void> leave() async {}
+  @override
+  VoidCallback follow(VoidCallback onChange) => () {};
 }
 
 /// The window around a [StyledPage].
@@ -51,9 +93,17 @@ abstract interface class PageWindow {
   /// Whether the main pointer can rest over a box, as a mouse does.
   bool get hovers;
 
+  /// Whether this is an Apple computer, whose shortcuts have Cmd where others
+  /// have Ctrl.
+  bool get isApple;
+
   /// The scroll of the page itself.
   PageScroll get scroll;
   PageScroll? scrollOf(String id);
+
+  /// The nearest box around another one that scrolls up and down and has more
+  /// than it shows, or the page.
+  PageScroll scrollAround(String id);
   BoxArea? areaOf(String id);
 
   /// Scrolls until a box is at the top of the window, below the inset of the
@@ -61,11 +111,15 @@ abstract interface class PageWindow {
   /// needed, and not at all for a box in sight.
   void reveal(String id, {bool smooth = false, bool nearest = false});
 
-  /// Follows whether any part of a box is in sight. The result ends that.
+  /// Follows whether any part of a box is in sight. A box that is not on the
+  /// page yet is followed as soon as it comes. The result ends that.
   VoidCallback watch(String id, ValueChanged<bool> onSight);
 
   /// Whether anything on the page has the focus.
   bool get hasFocus;
+
+  /// Whether a box has the focus, or anything in it.
+  bool holdsFocus(String id);
 
   /// Whether the focus shows, as it does after a key and not after a click.
   bool get showsFocus;
@@ -102,6 +156,26 @@ abstract interface class PageWindow {
 
   /// Follows the size of the window. The result ends that.
   VoidCallback onResize(VoidCallback callback);
+
+  /// Follows the size of a box, also of one that is hidden for now or that is
+  /// still to come. In a browser it runs before the new size is on screen, so
+  /// what is built then never shows the old one. The result ends that.
+  VoidCallback onSize(String id, VoidCallback callback);
+
+  PageFullScreen get fullScreen;
+
+  /// Whether the reader can drag files onto the page.
+  bool get takesFiles;
+
+  /// Follows files that the reader drags over the page: [onHover] tells
+  /// whether any are over it, and [onDrop] has those that were let go, with
+  /// everything in the folders among them. The platform does not open them
+  /// then. Of several who follow them the last one that came has the files. The
+  /// result ends that.
+  VoidCallback onFiles({
+    required ValueChanged<bool> onHover,
+    required ValueChanged<List<PageFile>> onDrop,
+  });
 
   /// Puts a text on the clipboard. False where the platform does not allow it.
   Future<bool> copy(String text);
@@ -155,13 +229,22 @@ class PointerSpot {
 
   /// Whether it has moved far enough to be a drag and no longer a tap.
   final bool drags;
-  const PointerSpot(this.x, this.y, {required this.at, this.drags = false});
+
+  /// Whether it is a finger, which also scrolls the page.
+  final bool touch;
+  const PointerSpot(
+    this.x,
+    this.y, {
+    required this.at,
+    this.drags = false,
+    this.touch = false,
+  });
 }
 
 /// Follows a pointer from its press on a box to the release.
 ///
-/// Once it drags, the box keeps the pointer beyond its edges, and the release
-/// taps nothing.
+/// A press goes on beside the box, so a drag can begin there. Once it drags,
+/// the box keeps the pointer, and the release taps nothing.
 class BoxDrag {
   /// How many pixels the pointer moves before it drags.
   final double slack;
@@ -170,8 +253,8 @@ class BoxDrag {
   final Axis? along;
   final ValueChanged<PointerSpot>? onPress, onMove;
 
-  /// Null where the drag was broken off, or where the pointer left the box
-  /// before it began.
+  /// Null where the drag was broken off, or where the pointer was let go beside
+  /// the box before it began.
   final ValueChanged<PointerSpot?>? onRelease;
   const BoxDrag({
     this.slack = 6,

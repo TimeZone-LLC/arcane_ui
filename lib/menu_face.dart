@@ -2,6 +2,8 @@ import 'package:arcane_ui/arcane_ui.dart';
 import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/studio_face.dart';
 
+export 'package:arcane_ui/src/key_chord.dart' show WorkKeyNames, keysOnDevice;
+
 typedef _TriggerMetrics = ({
   double text,
   double line,

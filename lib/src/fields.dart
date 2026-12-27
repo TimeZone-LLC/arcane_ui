@@ -194,32 +194,9 @@ class ArcaneFormField extends Widget {
           if (nested != null) return nested;
           continue;
         }
-        switch (item) {
-          case ArcaneOtpInput() || DatePicker():
-            return (widget: item, id: null);
-          case ArcaneCombobox(triggerId: final String id):
-            return (widget: item, id: id);
-          case ArcaneCombobox(:final String? id) ||
-              Selector(:final String? id) ||
-              ArcaneSelectDialog(:final String? id) ||
-              ArcaneDatePicker(:final String? id) ||
-              ArcaneTimePicker(:final String? id):
-            return (widget: item, id: ChoiceTrigger.idFor(id));
-          case ArcaneToggleSwitch(inputId: final id) ||
-              ArcaneCheckbox(:final id) ||
-              Checkbox(:final id) ||
-              TextInput(:final id) ||
-              ArcaneSelect(:final id) ||
-              ArcaneRadioGroup(:final id) ||
-              ArcaneCycleButton(:final id) ||
-              ArcaneToggleButton(:final id) ||
-              ArcaneToggleGroup(:final id) ||
-              ArcaneCalendar(:final id) ||
-              ArcaneSlider(:final id) ||
-              Button(:final id):
-            return (widget: item, id: id);
-          default:
-            continue;
+        if (item is Button) return (widget: item, id: item.id);
+        if (ArcaneFieldScope._inputOf(item) case (:final String? id)) {
+          return (widget: item, id: id);
         }
       }
       return null;
@@ -295,6 +272,7 @@ class ArcaneFormField extends Widget {
           children.length > 1 &&
           identical(children.first, mark),
       ids: ids,
+      describedByIds: ids.values.toList(growable: false),
       child: FieldLayout(
         orientation,
         labelWidth,
@@ -344,10 +322,38 @@ class ArcaneFieldScope extends InheritedWidget {
         : _FieldPrimitive(scope, primitive ?? child, child);
   }
 
+  /// The id that a label leads to in an input, whose field has one if the
+  /// record is there.
+  static ({String? id})? _inputOf(Widget widget) => switch (widget) {
+    ArcaneOtpInput() || DatePicker() => (id: null),
+    ArcaneCombobox(triggerId: final String id) => (id: id),
+    ArcaneCombobox(:final String? id) ||
+    Selector(:final String? id) ||
+    ArcaneSelectDialog(:final String? id) ||
+    ArcaneDatePicker(:final String? id) ||
+    ArcaneTimePicker(:final String? id) => (id: ChoiceTrigger.idFor(id)),
+    ArcaneToggleSwitch(inputId: final String? id) ||
+    ArcaneCheckbox(:final String? id) ||
+    Checkbox(:final String? id) ||
+    TextInput(:final String? id) ||
+    ArcaneSelect(:final String? id) ||
+    ArcaneRadioGroup(:final String? id) ||
+    ArcaneCycleButton(:final String? id) ||
+    ArcaneToggleButton(:final String? id) ||
+    ArcaneToggleGroup(:final String? id) ||
+    ArcaneCalendar(:final String? id) ||
+    ArcaneSlider(:final String? id) => (id: id),
+    _ => null,
+  };
+
   static ArcaneFieldScope? forControl(BuildContext context, Widget widget) {
     final scope = maybeOf(context);
     if (scope == null) return null;
     if (identical(scope.control, widget)) return scope;
+    if (scope._inRow) {
+      final String? id = _inputOf(widget)?.id;
+      if (id != null && id == scope.identifier) return scope;
+    }
     if (widget is SliderTrack && identical(scope.control, widget.slider)) {
       return scope;
     }
@@ -366,6 +372,8 @@ class ArcaneFieldScope extends InheritedWidget {
   /// Whether the control is a bare mark with its title and note after it.
   final bool leads;
   final Map<Widget, String> _ids;
+  final List<String> describedByIds;
+  final bool _inRow;
   const ArcaneFieldScope._({
     required this.control,
     required this.identifier,
@@ -376,13 +384,44 @@ class ArcaneFieldScope extends InheritedWidget {
     required this.hint,
     required this.leads,
     required this._ids,
+    required this.describedByIds,
+    this._inRow = false,
     required super.child,
   });
+
+  /// The scope of a row of settings. The input in [control] with the
+  /// [controlId], which has its name from the row, belongs to it as to a form.
+  /// The sentences that it has [said] stand below, by their ids.
+  factory ArcaneFieldScope.row({
+    required Widget control,
+    required String? controlId,
+    required String fallbackId,
+    required Map<String, String> said,
+    required bool invalid,
+    required bool disabled,
+  }) {
+    final ({String? id})? input = _inputOf(control);
+    final String? identifier = input?.id ?? controlId;
+    return ArcaneFieldScope._(
+      control: input == null ? null : control,
+      identifier: identifier,
+      controlId: identifier ?? fallbackId,
+      invalid: invalid,
+      disabled: disabled,
+      label: null,
+      hint: said.isEmpty ? null : said.values.join('\n'),
+      leads: false,
+      ids: const {},
+      describedByIds: said.keys.toList(growable: false),
+      inRow: true,
+      child: control,
+    );
+  }
   static ArcaneFieldScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<ArcaneFieldScope>();
   String? idOf(Widget message) => _ids[message];
-  List<String> get describedByIds => _ids.values.toList(growable: false);
-  String? get describedBy => _ids.isEmpty ? null : _ids.values.join(' ');
+  String? get describedBy =>
+      describedByIds.isEmpty ? null : describedByIds.join(' ');
   @override
   bool updateShouldNotify(ArcaneFieldScope oldWidget) => oldWidget != this;
 }

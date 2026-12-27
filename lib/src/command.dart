@@ -45,6 +45,16 @@ class ArcaneCommand extends StatefulWidget {
   final ValueChanged<Uri>? onNavigate;
   final List<CommandGroup> groups;
   final String placeholder, emptyMessage, title;
+
+  /// The name of the search field, and of the button that closes the window.
+  final String searchLabel, closeLabel;
+
+  /// The keys that move through the rows, take one and close the window, each
+  /// with what it does.
+  final (String move, String select, String close) hints;
+
+  /// See [ArcaneDialog.nearTop].
+  final bool nearTop;
   final ValueChanged<String>? onSearch;
   final bool Function(CommandItem, String)? filterFn;
 
@@ -65,6 +75,10 @@ class ArcaneCommand extends StatefulWidget {
     this.title = 'Commands',
     this.placeholder = 'Type a command or search...',
     this.emptyMessage = 'No results found.',
+    this.searchLabel = 'Search commands',
+    this.closeLabel = 'Close',
+    this.hints = const ('↑ ↓ Move', 'Enter Select', 'Esc Close'),
+    this.nearTop = false,
     this.onSearch,
     this.filterFn,
     this.id,
@@ -101,6 +115,10 @@ class ArcaneCommand extends StatefulWidget {
     this.title = 'Commands',
     this.placeholder = 'Type a command or search...',
     this.emptyMessage = 'No results found.',
+    this.searchLabel = 'Search commands',
+    this.closeLabel = 'Close',
+    this.hints = const ('↑ ↓ Move', 'Enter Select', 'Esc Close'),
+    this.nearTop = false,
     this.onSearch,
     this.id,
     this.escapeCloses = true,
@@ -281,6 +299,8 @@ class _CommandState extends State<ArcaneCommand> {
       focusTrap: w.focusTrap,
       restoreFocus: w.restoreFocus,
       title: w.title,
+      closeLabel: w.closeLabel,
+      nearTop: w.nearTop,
       onClose: () {
         if (opening == session) finish();
       },
@@ -291,7 +311,7 @@ class _CommandState extends State<ArcaneCommand> {
           children: [
             TextInput(
               type: TextInputType.search,
-              label: 'Search commands',
+              label: w.searchLabel,
               value: query,
               placeholder: w.placeholder,
               fullWidth: true,
@@ -303,9 +323,11 @@ class _CommandState extends State<ArcaneCommand> {
             ...results,
             if (w.keyHints)
               Text(
-                w.escapeCloses
-                    ? '↑ ↓ Move   Enter Select   Esc Close'
-                    : '↑ ↓ Move   Enter Select',
+                [
+                  w.hints.$1,
+                  w.hints.$2,
+                  if (w.escapeCloses) w.hints.$3,
+                ].join('   '),
                 muted: true,
                 selectable: false,
               ),

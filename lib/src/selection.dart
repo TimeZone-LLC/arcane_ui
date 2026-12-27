@@ -6,6 +6,7 @@ import 'package:arcane_ui/src/icons.dart';
 import 'package:arcane_ui/src/overlay.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/widgets.dart';
+import 'package:arcane_ui/src/workbench/field_scope.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
 
 class ArcaneRadio extends StatelessWidget {
@@ -469,16 +470,26 @@ class PickerFace {
   final String? caption;
   final PickerKind kind;
   final VoidCallback? clear;
-  const PickerFace._(this.field, this.caption, this.kind, this.clear);
+  final String? _clearLabel;
+  const PickerFace._(
+    this.field,
+    this.caption,
+    this.kind,
+    this.clear,
+    this._clearLabel,
+  );
   static PickerFace? resolve(
     ArcaneTheme theme,
     ButtonSize size,
     String? caption, {
     PickerKind kind = PickerKind.list,
     VoidCallback? clear,
+    String? clearLabel,
   }) {
     final face = theme.fieldFace(size);
-    return face == null ? null : PickerFace._(face, caption, kind, clear);
+    return face == null
+        ? null
+        : PickerFace._(face, caption, kind, clear, clearLabel);
   }
 
   /// Space between a picker and what follows it, such as a [note] or a button
@@ -502,11 +513,13 @@ class PickerFace {
         _ => false,
       };
   bool get clearsList => clear != null && !date;
-  String get clearLabel => date
-      ? 'Clear date'
-      : caption == null
-      ? 'Clear selection'
-      : 'Clear $caption';
+  String get clearLabel =>
+      _clearLabel ??
+      (date
+          ? 'Clear date'
+          : caption == null
+          ? 'Clear selection'
+          : 'Clear $caption');
 
   /// Date and time fields share one design.
   bool get date => kind != PickerKind.list;
@@ -575,6 +588,9 @@ class ChoiceTrigger extends Button {
   /// The error or the help that the picker shows below its field.
   final String? note;
 
+  /// Space-separated ids of more that describes the choice.
+  final String? describedBy;
+
   const ChoiceTrigger({
     required super.label,
     required super.semanticLabel,
@@ -586,6 +602,7 @@ class ChoiceTrigger extends Button {
     this.ownDirection = false,
     this.invalid = false,
     this.note,
+    this.describedBy,
     this.dialogId,
     this.triggerId,
     this.face,
@@ -625,6 +642,16 @@ class ArcaneCombobox<T> extends StatefulWidget {
   final ValueChanged<T?>? onChanged;
   final String? id, triggerId;
   final String? placeholder, searchPlaceholder, error, label;
+
+  /// The name for a screen reader where [label] would show it a second time.
+  /// A combobox in a `WorkProperty` takes the name of the setting.
+  final String? ariaLabel;
+
+  /// Space-separated ids of more that describes the choice, in the web host.
+  final String? describedBy;
+
+  /// The name of the button that empties it. Null for 'Clear' with the label.
+  final String? clearLabel;
   final bool searchable, disabled, externalFilter, clearable;
   final String Function(T)? displayValue;
   final bool Function(ComboboxOption<T>, String)? filterFn;
@@ -655,6 +682,9 @@ class ArcaneCombobox<T> extends StatefulWidget {
     this.disabled = false,
     this.error,
     this.label,
+    this.ariaLabel,
+    this.describedBy,
+    this.clearLabel,
     this.size = ComboboxSize.md,
     this.footer,
     this.onSearch,
@@ -749,7 +779,9 @@ class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
         .where((item) => item.value == w.value)
         .firstOrNull;
     final value = w.value;
-    final String? name = w.label ?? form?.label?.text;
+    final FieldScope? setting = FieldScope.of(context);
+    final String? name =
+        w.label ?? w.ariaLabel ?? form?.label?.text ?? setting?.label;
     final chosen =
         (value == null ? null : w.displayValue?.call(value)) ?? selected?.label;
     final label = chosen ?? w.placeholder ?? 'Select...';
@@ -769,17 +801,23 @@ class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
       size,
       w.label,
       clear: held ? clear : null,
+      clearLabel: w.clearLabel,
     );
     final ChoiceTrigger trigger = ChoiceTrigger(
       face: face,
       dialogId: w.id,
       triggerId: w.triggerId,
+      describedBy: idsOf([
+        w.describedBy,
+        if (form == null) setting?.describedBy,
+      ]),
       expanded: open,
       label: label,
       semanticLabel: name == null ? label : '$name, $label',
       size: size,
       disabled: disabled,
-      invalid: w.error != null || form?.invalid == true,
+      invalid:
+          w.error != null || form?.invalid == true || (setting?.wrong ?? false),
       note: w.error,
       empty: chosen == null,
       onPressed: () {
@@ -801,10 +839,11 @@ class _ComboboxState<T> extends State<ArcaneCombobox<T>> {
         trigger,
         if (clear != null && !held)
           ClearButton(
-            label: w.label == null ? 'Clear selection' : 'Clear',
-            semanticLabel: w.label == null
-                ? 'Clear selection'
-                : 'Clear ${w.label}',
+            label:
+                w.clearLabel ?? (w.label == null ? 'Clear selection' : 'Clear'),
+            semanticLabel:
+                w.clearLabel ??
+                (w.label == null ? 'Clear selection' : 'Clear ${w.label}'),
             disabled: disabled,
             onPressed: clear,
           ),

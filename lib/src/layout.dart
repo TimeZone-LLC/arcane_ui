@@ -178,6 +178,8 @@ class ArcaneToolbar extends StatefulWidget {
         href: child.href,
         tooltip: child.tooltip,
         semanticLabel: child.semanticLabel,
+        id: child.id,
+        pressed: child.pressed,
         key: child.key,
       ),
     _ => child,

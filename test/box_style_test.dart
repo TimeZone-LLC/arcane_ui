@@ -165,6 +165,45 @@ void main() {
     expect(list == const BoxStyle(marker: BoxMarker.disc), isFalse);
   });
 
+  test('a style under another keeps the changes of both', () {
+    const BoxStyle phone = BoxStyle(width: Length.full);
+    const BoxStyle first = BoxStyle(
+      width: Length.px(200),
+      height: Length.px(20),
+      on: [BoxOn(BoxWhen.coarsePointer, phone)],
+    );
+    const BoxStyle second = BoxStyle(
+      height: Length.px(30),
+      on: [BoxOn(BoxWhen.hovered, BoxStyle(opacity: .5))],
+    );
+    final List<BoxLayer> both = layersOf([first.under(second)]);
+    expect(both.map((layer) => layer.when), [
+      null,
+      BoxWhen.coarsePointer,
+      BoxWhen.hovered,
+    ]);
+    // The fields of the second still win over the changes of the first.
+    const BoxStyle tall = BoxStyle(
+      on: [BoxOn(BoxWhen.coarsePointer, BoxStyle(height: Length.px(44)))],
+    );
+    expect(layersOf([tall.under(second)])[1].style.height, const Length.px(30));
+  });
+
+  test('the start and the end of a line follow its direction', () {
+    const Insets both = Insets.symmetric(horizontal: Length.px(9));
+    final Insets inset = both.merge(const Insets.only(start: Length.px(2)));
+    expect(inset.facing(rightToLeft: false).left, const Length.px(2));
+    expect(inset.facing(rightToLeft: false).right, const Length.px(9));
+    expect(inset.facing(rightToLeft: true).right, const Length.px(2));
+    expect(inset.merge(Insets.zero).facing(rightToLeft: true), Insets.zero);
+
+    const BoxStyle place = BoxStyle(start: Length.px(4));
+    expect(place.facing(rightToLeft: true).right, const Length.px(4));
+    expect(place.facing(rightToLeft: true).left, isNull);
+    const BoxStyle plain = BoxStyle(left: Length.px(4));
+    expect(identical(plain.facing(rightToLeft: true), plain), isTrue);
+  });
+
   test('drawing fills compare by what they draw', () {
     DrawingFill arrow(String path) => DrawingFill([path, 'M7 17 17 7']);
     expect(arrow('M7 7h10v10'), arrow('M7 7h10v10'));

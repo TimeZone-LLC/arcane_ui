@@ -68,6 +68,12 @@ class Panel extends Widget {
   final VoidCallback? onClose;
   final double maxWidth;
   final bool? animate;
+
+  /// See [ArcaneDialog.nearTop] and [ArcaneDialog.fillsPhone].
+  final bool nearTop, fillsPhone;
+
+  /// What closes it by a press beside it is called.
+  final String closeLabel;
   MotionTiming entrance(ArcaneTheme theme) {
     if (!(animate ?? (theme.motion != null))) return MotionTiming.none;
     final timings = theme.transitions;
@@ -92,6 +98,9 @@ class Panel extends Widget {
     this.alert = false,
     this.barrierDismissible = true,
     this.maxWidth = 500,
+    this.nearTop = false,
+    this.fillsPhone = false,
+    this.closeLabel = 'Close',
     super.key,
   });
 }
@@ -103,12 +112,27 @@ class ArcaneDialog extends StatelessWidget {
   /// footer action. A prompt can already have a Cancel action in its footer.
   final bool? showTitleCloseButton;
   final String? title, id;
+
+  /// The name of the button that closes the dialog.
+  final String closeLabel;
   final bool escapeCloses, focusTrap, restoreFocus, alert;
   final Widget? child;
   final List<Widget>? children, actions;
   final VoidCallback? onClose;
   final double maxWidth;
   final bool? animate;
+
+  /// Keeps the upper edge in one place near the top of the window, where the
+  /// contents grow and shrink, such as the results of a search.
+  final bool nearTop;
+
+  /// Takes the whole window while that is no wider than [phoneWidth].
+  final bool fillsPhone;
+  static const double phoneWidth = 600;
+
+  /// The room above a dialog that stands [nearTop]: this part of the window,
+  /// and at most this many pixels.
+  static const (double part, double most) topRoom = (.12, 96);
   const ArcaneDialog({
     this.animate,
     this.isOpen = false,
@@ -119,7 +143,10 @@ class ArcaneDialog extends StatelessWidget {
     this.onClose,
     this.showCloseButton = true,
     this.showTitleCloseButton,
+    this.closeLabel = 'Close',
     this.maxWidth = 500,
+    this.nearTop = false,
+    this.fillsPhone = false,
     this.id,
     this.escapeCloses = true,
     this.focusTrap = true,
@@ -168,6 +195,9 @@ class ArcaneDialog extends StatelessWidget {
       alert: alert,
       isOpen: isOpen,
       placement: placement,
+      nearTop: nearTop,
+      fillsPhone: fillsPhone,
+      closeLabel: closeLabel,
       showBackdrop: showBackdrop,
       showDragHandle: showDragHandle && !placement.side,
       width: size.$1,
@@ -192,7 +222,7 @@ class ArcaneDialog extends StatelessWidget {
           children: [
             ...?actions,
             if (showCloseButton)
-              Button.outline(label: 'Close', onPressed: onClose),
+              Button.outline(label: closeLabel, onPressed: onClose),
           ],
         ),
     ],
@@ -210,6 +240,7 @@ abstract class _EdgePanel extends ArcaneDialog {
     super.title,
     super.onClose,
     super.showCloseButton,
+    super.closeLabel,
     super.maxWidth = double.infinity,
     super.escapeCloses,
     super.focusTrap,
@@ -282,6 +313,7 @@ class ArcaneSheet extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -304,6 +336,7 @@ class ArcaneSheet extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = false,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -326,6 +359,7 @@ class ArcaneSheet extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -348,6 +382,7 @@ class ArcaneSheet extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -403,6 +438,7 @@ class ArcaneDrawer extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -422,6 +458,7 @@ class ArcaneDrawer extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -441,6 +478,7 @@ class ArcaneDrawer extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = true,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,
@@ -460,6 +498,7 @@ class ArcaneDrawer extends _EdgePanel {
     super.showBackdrop,
     super.closeOnBackdropClick,
     super.showCloseButton = false,
+    super.closeLabel,
     super.escapeCloses,
     super.focusTrap,
     super.restoreFocus,

@@ -47,6 +47,9 @@ class ArcaneToast extends StatefulWidget {
   final VoidCallback? onClose, onMouseEnter, onMouseLeave;
   final bool isExiting, isHovered, passThrough;
 
+  /// The name of the button that closes it. Null for 'Dismiss' with the title.
+  final String? dismissLabel;
+
   VoidCallback? get onDismiss => onClose;
   final bool _stacked, _controlled;
 
@@ -64,6 +67,7 @@ class ArcaneToast extends StatefulWidget {
     this.onMouseEnter,
     this.onMouseLeave,
     this.passThrough = false,
+    this.dismissLabel,
     this.id,
     super.key,
   }) : _stacked = false,
@@ -90,6 +94,7 @@ class ArcaneToast extends StatefulWidget {
     this.onMouseLeave,
     VoidCallback? onDismiss,
     this.passThrough = false,
+    this.dismissLabel,
     super.key,
   }) : _stacked = false,
        _controlled = true,
@@ -115,6 +120,7 @@ class ArcaneToast extends StatefulWidget {
       dismissible = item.dismissible,
       action = item.action,
       icon = item.icon,
+      dismissLabel = item.dismissLabel,
       id = item.id,
       onClose = item.onClose,
       super(key: identity);
@@ -124,6 +130,7 @@ class ArcaneToast extends StatefulWidget {
     ToastManager manager,
     ToastPosition fallback,
     this.passThrough,
+    this.dismissLabel,
   ) : _stacked = true,
       _controlled = false,
       isExiting = false,
@@ -152,18 +159,22 @@ class ArcaneToast extends StatefulWidget {
     bool passThrough = false,
     ToastPosition position = ToastPosition.bottomRight,
     int maxVisible = 3,
+    bool keepsOlder = true,
     double gap = 12,
     double offset = 20,
     double? edgeOffset,
+    String Function(String? title)? dismissLabel,
     Key? key,
   }) => ArcaneSonner(
     manager: manager,
     passThrough: passThrough,
     position: position,
     maxVisible: maxVisible,
+    keepsOlder: keepsOlder,
     gap: gap,
     offset: offset,
     edgeOffset: edgeOffset,
+    dismissLabel: dismissLabel,
     key: key,
   );
 
@@ -249,6 +260,7 @@ class _ToastState extends State<ArcaneToast> {
     }
 
     final alert = ArcaneAlert(
+      dismissLabel: widget.dismissLabel,
       title: widget.title,
       message: widget.message,
       child: widget.description == null ? null : Text(widget.description!),
@@ -269,7 +281,7 @@ class _ToastState extends State<ArcaneToast> {
               label: action.label,
               variant: action.destructive
                   ? ButtonVariant.destructive
-                  : ButtonVariant.primary,
+                  : ButtonVariant.outline,
               onPressed: () => request(activate: true),
             ),
     );

@@ -912,7 +912,10 @@ class Button extends Widget {
   final ArcaneGlyph? icon;
   final ButtonIconPosition iconPosition;
   String? get accessibleName =>
-      loading ? 'Loading…' : semanticLabel ?? label ?? icon?.description;
+      loading ? loadingLabel : semanticLabel ?? label ?? icon?.description;
+
+  /// What the button says right now.
+  String? get caption => loading ? loadingLabel : words;
 
   /// The label, or the words of a child without a style of its own. Both
   /// take the type of the button.
@@ -935,6 +938,19 @@ class Button extends Widget {
   final ButtonVariant variant;
   final ButtonSize size;
   final bool disabled, loading, fullWidth, truncate;
+
+  /// Stands in place of the label while [loading], also for a screen reader.
+  final String loadingLabel;
+
+  /// Shows beside the pointer and the focus, also while the button is off, such
+  /// as why it is. A change from or to null builds a new control.
+  final String? tooltip;
+
+  /// Takes the focus once the button is on the page.
+  final bool autofocus;
+
+  /// Keeps the width of a button whose label changes.
+  final double? minWidth;
   const Button({
     this.label,
     this.icon,
@@ -954,12 +970,21 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   });
 
   /// Preserve all callbacks and semantics when adapting an existing button.
-  Button.from(Button button, {ButtonVariant? variant, ButtonSize? size})
-    : this(
+  /// Pass false for [tipped] where something else shows the [tooltip].
+  Button.from(
+    Button button, {
+    ButtonVariant? variant,
+    ButtonSize? size,
+    bool tipped = true,
+  }) : this(
         key: button.key,
         id: button.id,
         type: button.type,
@@ -978,6 +1003,10 @@ class Button extends Widget {
         loading: button.loading,
         fullWidth: button.fullWidth,
         truncate: button.truncate,
+        loadingLabel: button.loadingLabel,
+        tooltip: tipped ? button.tooltip : null,
+        autofocus: button.autofocus,
+        minWidth: button.minWidth,
         child: button.child,
       );
 
@@ -999,6 +1028,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.primary;
   const Button.secondary({
@@ -1019,6 +1052,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.secondary;
   const Button.outline({
@@ -1039,6 +1076,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.outline;
   const Button.ghost({
@@ -1059,6 +1100,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.ghost;
   const Button.destructive({
@@ -1079,6 +1124,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.destructive;
   const Button.link({
@@ -1099,6 +1148,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.link;
   const Button.success({
@@ -1119,6 +1172,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.success;
   const Button.warning({
@@ -1139,6 +1196,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.warning;
   const Button.info({
@@ -1159,6 +1220,10 @@ class Button extends Widget {
     this.loading = false,
     this.fullWidth = false,
     this.truncate = false,
+    this.loadingLabel = 'Loading…',
+    this.tooltip,
+    this.autofocus = false,
+    this.minWidth,
     super.key,
   }) : variant = ButtonVariant.info;
   Uri? get destination =>
@@ -1345,6 +1410,9 @@ class Checkbox extends Widget {
   final String? id, ariaLabel, description, group, itemValue;
   final ComponentSize size;
   final ColorVariant color;
+
+  /// Whether nobody can change it for now, though it has an [onChanged].
+  final bool disabled;
   final ValueChanged<bool>? onChanged;
   const Checkbox({
     required this.value,
@@ -1356,6 +1424,7 @@ class Checkbox extends Widget {
     this.itemValue,
     this.size = ComponentSize.md,
     this.color = ColorVariant.primary,
+    this.disabled = false,
     this.onChanged,
     super.key,
   });
@@ -1386,6 +1455,7 @@ class ToggleSwitch extends Checkbox {
     this.invalid = false,
     this.describedBy,
     this.states = const ('On', 'Off'),
+    super.disabled,
     super.onChanged,
     super.key,
   });

@@ -278,7 +278,19 @@ final class Tint extends Color {
 @immutable
 class Insets {
   final Length? top, right, bottom, left;
-  const Insets.only({this.top, this.right, this.bottom, this.left});
+
+  /// The sides where a line of text begins and ends, which change places on a
+  /// page that reads from right to left. They win over [left] and [right]
+  /// unless a later style sets both of those.
+  final Length? start, end;
+  const Insets.only({
+    this.top,
+    this.right,
+    this.bottom,
+    this.left,
+    this.start,
+    this.end,
+  });
   const Insets.all(Length value)
     : this.only(top: value, right: value, bottom: value, left: value);
   const Insets.symmetric({Length? vertical, Length? horizontal})
@@ -290,13 +302,28 @@ class Insets {
       );
   static const Insets zero = Insets.all(Length.zero);
 
-  Insets merge(Insets? other) => other == null
+  Insets merge(Insets? other) {
+    if (other == null) return this;
+    final bool sides = other.left != null && other.right != null;
+    return Insets.only(
+      top: other.top ?? top,
+      right: other.right ?? right,
+      bottom: other.bottom ?? bottom,
+      left: other.left ?? left,
+      start: sides ? other.start : other.start ?? start,
+      end: sides ? other.end : other.end ?? end,
+    );
+  }
+
+  /// The same with [start] and [end] as the sides that they are in a text of
+  /// that direction.
+  Insets facing({required bool rightToLeft}) => start == null && end == null
       ? this
       : Insets.only(
-          top: other.top ?? top,
-          right: other.right ?? right,
-          bottom: other.bottom ?? bottom,
-          left: other.left ?? left,
+          top: top,
+          right: (rightToLeft ? start : end) ?? right,
+          bottom: bottom,
+          left: (rightToLeft ? end : start) ?? left,
         );
 
   @override
@@ -305,9 +332,11 @@ class Insets {
       top == other.top &&
       right == other.right &&
       bottom == other.bottom &&
-      left == other.left;
+      left == other.left &&
+      start == other.start &&
+      end == other.end;
   @override
-  int get hashCode => Object.hash(top, right, bottom, left);
+  int get hashCode => Object.hash(top, right, bottom, left, start, end);
 }
 
 enum LineStyle { none, solid, dashed, dotted }

@@ -61,6 +61,59 @@ void main() {
     },
   );
 
+  test('the close button of a toast is named by its title', () {
+    final ToastManager manager = ToastManager();
+    addTearDown(manager.dispose);
+    manager
+      ..show(const ToastData(id: 'a', message: 'Fertig', title: 'Gespeichert'))
+      ..info('Ohne Titel');
+    final StateBinding binding = StateBinding(
+      ArcaneSonner(
+        manager: manager,
+        dismissLabel: (String? title) =>
+            title == null ? 'Hinweis schließen' : '$title schließen',
+      ),
+      context,
+      (VoidCallback change) => change(),
+    );
+    addTearDown(binding.dispose);
+    expect(
+      <String?>[
+        for (final ArcaneToast toast
+            in (binding.build() as ToastStack).children)
+          toast.dismissLabel,
+      ],
+      <String>['Hinweis schließen', 'Gespeichert schließen'],
+    );
+  });
+
+  test('a toast that a newer one pushes out goes for good if asked', () async {
+    for (final bool keeps in <bool>[true, false]) {
+      final ToastManager manager = ToastManager();
+      addTearDown(manager.dispose);
+      ArcaneSonner sonner(int most) =>
+          ArcaneSonner(manager: manager, maxVisible: most, keepsOlder: keeps);
+      final StateBinding binding = StateBinding(
+        sonner(2),
+        context,
+        (VoidCallback change) => change(),
+      );
+      addTearDown(binding.dispose);
+      manager.info('First');
+      manager.info('Second');
+      final String third = manager.info('Third');
+      List<String> words() => <String>[
+        for (final ToastData toast in manager.toasts) toast.message,
+      ];
+      expect(words(), <String>['Third', 'Second', if (keeps) 'First']);
+      binding.update(sonner(1));
+      await Future<void>.delayed(Duration.zero);
+      expect(words().length, keeps ? 3 : 1);
+      manager.dismiss(third);
+      expect(words(), keeps ? <String>['Second', 'First'] : isEmpty);
+    }
+  });
+
   test(
     'synchronous edits supersede promises and formatting errors settle',
     () async {
@@ -315,6 +368,30 @@ void main() {
     surface.content.dismiss!();
     expect(count, 1);
     expect(binding.build(), isA<SizedBox>());
+  });
+
+  test('an action is no second main button of the page', () {
+    for (final (bool destructive, ButtonVariant look) in [
+      (false, ButtonVariant.outline),
+      (true, ButtonVariant.destructive),
+    ]) {
+      final StateBinding binding = StateBinding(
+        ArcaneToast(
+          message: 'Moved',
+          duration: 0,
+          action: ToastAction(
+            label: 'Undo',
+            destructive: destructive,
+            onPressed: () {},
+          ),
+        ),
+        context,
+        (change) => change(),
+      );
+      addTearDown(binding.dispose);
+      final ToastSurface surface = binding.build() as ToastSurface;
+      expect((surface.content.actions.first as Button).variant, look);
+    }
   });
 
   test('updates replace actions and a new id repeats an identical message', () {

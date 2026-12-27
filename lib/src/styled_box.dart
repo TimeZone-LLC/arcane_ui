@@ -2,7 +2,8 @@ import 'package:arcane_ui/src/box_style.dart';
 import 'package:arcane_ui/src/page_window.dart';
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/typography.dart';
-import 'package:arcane_ui/src/widgets.dart' show TextInputType;
+import 'package:arcane_ui/src/widgets.dart' show Axis, TextInputType;
+import 'package:meta/meta.dart';
 
 enum BoxKey {
   arrowUp,
@@ -17,6 +18,12 @@ enum BoxKey {
   space,
   escape,
   tab,
+  delete,
+  backspace,
+  f2,
+
+  /// The key that asks for a menu. [StyledBox.onMenu] follows it as well.
+  contextMenu,
   other,
 }
 
@@ -26,10 +33,40 @@ class KeyPress {
 
   /// What the key types, if anything.
   final String? character;
+
+  /// The key by its place on an English keyboard, such as `k`, `7`, `f9` or
+  /// `delete`. Unlike [character] it stays the same with other letters on the
+  /// keys, and while another key changes what this one types.
+  final String? place;
   final bool shift, control, alt, meta;
+
+  /// Whether the keyboard is that of an Apple computer, where Cmd does what
+  /// Ctrl does elsewhere.
+  final bool apple;
+
+  /// Whether the focus is in a field that takes text.
+  final bool typing;
+
+  /// Whether the focus is in a dialog that lies over the page.
+  final bool covered;
   const KeyPress(
     this.key, {
     this.character,
+    this.place,
+    this.shift = false,
+    this.control = false,
+    this.alt = false,
+    this.meta = false,
+    this.apple = false,
+    this.typing = false,
+    this.covered = false,
+  });
+}
+
+/// The keys that are down during a tap.
+class HeldKeys {
+  final bool shift, control, alt, meta;
+  const HeldKeys({
     this.shift = false,
     this.control = false,
     this.alt = false,
@@ -40,6 +77,33 @@ class KeyPress {
 /// Returns whether the key was used. Then it reaches no box further out and
 /// loses its usual effect.
 typedef KeyHandler = bool Function(KeyPress press);
+
+/// Gets a text before it is pasted, and returns true to keep it out of the
+/// field because the app has used it.
+typedef PasteHandler = bool Function(String text);
+
+/// A turn of the wheel over a box, or two fingers that move on a trackpad.
+class WheelTurn {
+  /// Where the pointer is, from the upper left corner of the window.
+  final double x, y;
+
+  /// How far a page would scroll to the right and down, in pixels.
+  final double across, down;
+
+  /// Fingers that pinch count as a turn with Ctrl, as most browsers tell it.
+  final HeldKeys keys;
+  const WheelTurn({
+    required this.x,
+    required this.y,
+    this.across = 0,
+    this.down = 0,
+    this.keys = const HeldKeys(),
+  });
+}
+
+/// Returns whether the turn was used. Then it reaches no box further out, and
+/// nothing scrolls.
+typedef WheelHandler = bool Function(WheelTurn turn);
 
 /// What a box is for search engines and screen readers. None of them brings a
 /// look of its own: no margins, bullets, frames or letter sizes.
@@ -116,8 +180,14 @@ enum BoxLayoutKind {
 enum BoxRole {
   alert('alert'),
   button('button'),
+  cell('cell'),
+  columnHeader('columnheader'),
   combobox('combobox'),
   dialog('dialog'),
+
+  /// A table whose cells take the focus. Its cells are [gridCell]s.
+  grid('grid'),
+  gridCell('gridcell'),
   group('group'),
   img('img'),
   link('link'),
@@ -126,15 +196,24 @@ enum BoxRole {
   listItem('listitem'),
   log('log'),
   menu('menu'),
+  meter('meter'),
   menuItem('menuitem'),
   none('none'),
   note('note'),
   option('option'),
   progressbar('progressbar'),
+  radio('radio'),
+  radioGroup('radiogroup'),
   region('region'),
+  row('row'),
+  rowGroup('rowgroup'),
+  rowHeader('rowheader'),
   search('search'),
   separator('separator'),
+  slider('slider'),
+  spinButton('spinbutton'),
   status('status'),
+  table('table'),
   tab('tab'),
   tabList('tablist'),
   tabPanel('tabpanel'),
@@ -153,6 +232,60 @@ enum BoxLive { polite, assertive }
 
 enum BoxPopup { menu, listbox, dialog }
 
+/// How the rows of a table are sorted by a column.
+enum BoxSort { none, ascending, descending }
+
+/// The side from which a box is read.
+enum BoxReading {
+  /// By the first letter, for a name that may be of any language. The text
+  /// still stands on the side where the page begins.
+  ofText('auto'),
+
+  /// Turns the text and the boxes inside, such as for code or a stage.
+  leftToRight('ltr'),
+  rightToLeft('rtl');
+
+  final String css;
+  const BoxReading(this.css);
+
+  static final RegExp _letter = RegExp(r'\p{L}', unicode: true);
+  static final RegExp _fromRight = RegExp(
+    r'[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Nko}\p{Script=Syriac}'
+    r'\p{Script=Thaana}]',
+    unicode: true,
+  );
+
+  /// The side from which the first letter of [words] is read, or null without
+  /// a letter.
+  static BoxReading? sideOf(String words) =>
+      switch (_letter.stringMatch(words)) {
+        null => null,
+        final String letter when _fromRight.hasMatch(letter) => rightToLeft,
+        _ => leftToRight,
+      };
+}
+
+/// Where a control stands between two ends, such as a slider or a bar of
+/// progress. An end that is null is open, as in a number without a limit.
+@immutable
+class BoxRange {
+  final double value;
+  final double? min, max;
+
+  /// Reads better than the number, such as `240 pixels`.
+  final String? text;
+  const BoxRange(this.value, {this.min = 0, this.max = 100, this.text});
+  @override
+  bool operator ==(Object other) =>
+      other is BoxRange &&
+      value == other.value &&
+      min == other.min &&
+      max == other.max &&
+      text == other.text;
+  @override
+  int get hashCode => Object.hash(value, min, max, text);
+}
+
 /// What a screen reader is told beyond the text and tag of a box.
 class BoxSemantics {
   final BoxRole? role;
@@ -162,6 +295,13 @@ class BoxSemantics {
   final BoxCurrent? current;
   final BoxLive? live;
   final BoxPopup? popup;
+  final BoxRange? range;
+
+  /// For the [BoxRole.columnHeader] of a column that sorts the rows.
+  final BoxSort? sort;
+
+  /// The direction in which a line, a slider or a list runs.
+  final Axis? axis;
 
   /// Reads the whole box after a change in one part of it.
   final bool atomic;
@@ -188,6 +328,9 @@ class BoxSemantics {
     this.current,
     this.live,
     this.popup,
+    this.range,
+    this.sort,
+    this.axis,
     this.atomic = false,
     this.busy = false,
     this.invalid = false,
@@ -207,6 +350,17 @@ class StyledBox extends Widget {
 
   /// Later styles win over earlier ones.
   final List<BoxStyle> styles;
+
+  /// The part of the look that changes from frame to frame, such as the place
+  /// of a mark under the pointer. It wins over [styles], and its [BoxStyle.on]
+  /// does not count.
+  ///
+  /// A browser gets it on the box itself. Each new style in [styles] is a rule
+  /// that stays in its sheet.
+  final BoxStyle? moving;
+
+  /// Null reads as the page does.
+  final BoxReading? reading;
   final List<Widget> children;
 
   /// The target of a `#name` link, and the name for [BoxSemantics] fields.
@@ -224,7 +378,22 @@ class StyledBox extends Widget {
 
   /// What the linked page is to this one, such as `next` or `license`.
   final String? relation;
+
+  /// On a link it takes the place of the way to [href], so the page stays. A
+  /// tap that asks for a tab or window of its own still opens the link there.
   final VoidCallback? onTap;
+
+  /// Runs instead of [onTap] and the link for a press of the pointer while
+  /// Shift, Ctrl or Cmd is down.
+  final ValueChanged<HeldKeys>? onHeldTap;
+
+  /// Asks for the menu of the box: a right press, a long press on a touch
+  /// screen, or the menu key and Shift+F10 while something in the box has the
+  /// focus. The keys give the lower corner of what has it.
+  ///
+  /// The innermost box with a menu gets it, and the platform shows none of its
+  /// own. A field for text keeps that of the platform.
+  final ValueChanged<PointerSpot>? onMenu;
 
   /// Runs after a tap anywhere else on the page, once the boxes there have
   /// had it. A finger that scrolls taps nothing.
@@ -233,6 +402,10 @@ class StyledBox extends Widget {
   /// Follows a pointer that can rest over the box. A finger cannot.
   final ValueChanged<bool>? onHover;
   final BoxDrag? drag;
+
+  /// Follows the wheel over the box, such as to zoom a map. A finger has none,
+  /// so the page needs another way to do the same.
+  final WheelHandler? onWheel;
 
   /// Whether the pointer can drag a copy of the link out of the page.
   final bool draggable;
@@ -246,6 +419,11 @@ class StyledBox extends Widget {
   /// Null leaves the order to the tag. A box with -1 takes the focus only from
   /// code, and one with 0 also from the Tab key.
   final int? tabIndex;
+
+  /// Whether the Tab key passes over everything in the box. The pointer, code
+  /// and a screen reader still get there, so it suits the tools of the rows
+  /// beside the one with the focus.
+  final bool tabPasses;
   final bool disabled;
 
   /// Takes the box and everything in it away from the keyboard and pointer.
@@ -272,6 +450,8 @@ class StyledBox extends Widget {
   const StyledBox({
     this.tag = BoxTag.div,
     this.styles = const [],
+    this.moving,
+    this.reading,
     this.children = const [],
     this.id,
     this.groups = const [],
@@ -280,13 +460,17 @@ class StyledBox extends Widget {
     this.newTab = false,
     this.relation,
     this.onTap,
+    this.onHeldTap,
+    this.onMenu,
     this.onTapOutside,
     this.onHover,
     this.drag,
+    this.onWheel,
     this.draggable = true,
     this.onFocus,
     this.onKey,
     this.tabIndex,
+    this.tabPasses = false,
     this.disabled = false,
     this.inert = false,
     this.title,
@@ -305,6 +489,7 @@ class StyledBox extends Widget {
     String text, {
     BoxTag tag = BoxTag.span,
     List<BoxStyle> styles = const [],
+    BoxReading? reading,
     String? id,
     List<String> groups = const [],
     BoxSemantics semantics = const BoxSemantics(),
@@ -316,6 +501,7 @@ class StyledBox extends Widget {
   }) : this(
          tag: tag,
          styles: styles,
+         reading: reading,
          children: [TextRun(text)],
          id: id,
          groups: groups,
@@ -398,13 +584,27 @@ class StyledDrawing extends Widget {
   });
 }
 
+/// The keys that a phone shows for a field.
+enum FieldKeypad {
+  letters,
+
+  /// Digits only. A field that takes a minus sign needs [letters].
+  whole,
+  decimal,
+}
+
 /// A line of text to fill in. Like [StyledBox] it has no look of its own: no
 /// frame, no padding, and the letters of the text around it.
 class StyledField extends Widget {
   final TextInputType type;
+  final FieldKeypad keypad;
 
   /// The text to show. A field without it keeps what the reader types.
   final String? value;
+
+  /// Keeps the order of a number or a code on a page that reads from right to
+  /// left. The text still begins at the side where the page does.
+  final bool leftToRight;
   final String? placeholder, name, id;
   final BoxSemantics semantics;
 
@@ -419,6 +619,7 @@ class StyledField extends Widget {
   final ValueChanged<String>? onChanged, onSubmitted;
   final ValueChanged<bool>? onFocus;
   final KeyHandler? onKey;
+  final PasteHandler? onPaste;
   final VoidCallback? onTap;
   final List<BoxStyle> styles;
 
@@ -427,7 +628,9 @@ class StyledField extends Widget {
   final BoxStyle? placeholderStyle;
   const StyledField({
     this.type = TextInputType.text,
+    this.keypad = FieldKeypad.letters,
     this.value,
+    this.leftToRight = false,
     this.placeholder,
     this.name,
     this.id,
@@ -444,6 +647,7 @@ class StyledField extends Widget {
     this.onSubmitted,
     this.onFocus,
     this.onKey,
+    this.onPaste,
     this.onTap,
     this.styles = const [],
     this.placeholderStyle,

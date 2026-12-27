@@ -283,17 +283,27 @@ class ArcaneSonner extends StatefulWidget {
   final bool passThrough;
   final ToastPosition position;
   final int maxVisible;
+
+  /// Whether a toast beyond [maxVisible] waits for room and then shows with
+  /// all of its time, also if it was in sight before. Otherwise it is gone.
+  final bool keepsOlder;
   final double gap, offset;
   final double? edgeOffset;
+
+  /// The name of the button that closes a toast with that title. Null for
+  /// 'Dismiss' with its title.
+  final String Function(String? title)? dismissLabel;
 
   const ArcaneSonner({
     required this.manager,
     this.passThrough = false,
     this.position = ToastPosition.bottomRight,
     this.maxVisible = 3,
+    this.keepsOlder = true,
     this.gap = 12,
     this.offset = 20,
     this.edgeOffset,
+    this.dismissLabel,
     super.key,
   }) : assert(maxVisible > 0),
        assert(gap >= 0),
@@ -306,7 +316,17 @@ class ArcaneSonner extends StatefulWidget {
 
 class _SonnerState extends State<ArcaneSonner> {
   void changed() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    drop();
+    setState(() {});
+  }
+
+  void drop() {
+    if (widget.keepsOlder) return;
+    final ToastManager manager = widget.manager;
+    for (final ToastData old in manager.toasts.skip(widget.maxVisible)) {
+      manager.dismiss(old.id);
+    }
   }
 
   void attach() {
@@ -321,6 +341,12 @@ class _SonnerState extends State<ArcaneSonner> {
     if (oldWidget.manager != widget.manager) {
       oldWidget.manager.removeListener(changed);
       attach();
+    }
+    if (widget.manager._entries.length > widget.maxVisible) {
+      // The others that follow the manager may not build during a build.
+      scheduleMicrotask(() {
+        if (mounted) drop();
+      });
     }
   }
 
@@ -342,6 +368,7 @@ class _SonnerState extends State<ArcaneSonner> {
             manager,
             widget.position,
             widget.passThrough,
+            widget.dismissLabel?.call(item.title),
           ),
       ],
     );

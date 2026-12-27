@@ -222,9 +222,9 @@ List<BoxLayer> layersOf(List<BoxStyle> styles) {
   void add(BoxWhen? when, BoxStyle style) {
     if (layers.isNotEmpty && layers.last.when == when) {
       final BoxStyle before = layers.removeLast().style;
-      layers.add((when: when, style: before.under(style)));
+      layers.add((when: when, style: before._under(style)));
     } else {
-      layers.add((when: when, style: const BoxStyle().under(style)));
+      layers.add((when: when, style: const BoxStyle()._under(style)));
     }
     for (final BoxOn change in style.on) {
       add(

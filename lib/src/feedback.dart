@@ -558,6 +558,10 @@ class ArcaneAlert extends StatefulWidget {
   final bool showIcon;
   final bool dismissible;
   final void Function()? onDismiss;
+
+  /// What the button that closes it says, and the name of its icon where it has
+  /// no words. Null for 'Dismiss' with the title.
+  final String? dismissLabel;
   final Widget? action;
 
   const ArcaneAlert({
@@ -570,6 +574,7 @@ class ArcaneAlert extends StatefulWidget {
     this.showIcon = true,
     this.dismissible = false,
     this.onDismiss,
+    this.dismissLabel,
     this.action,
     super.key,
   });
@@ -583,6 +588,7 @@ class ArcaneAlert extends StatefulWidget {
     this.showIcon = true,
     this.dismissible = false,
     this.onDismiss,
+    this.dismissLabel,
     this.action,
     super.key,
   }) : color = ColorVariant.info;
@@ -596,6 +602,7 @@ class ArcaneAlert extends StatefulWidget {
     this.showIcon = true,
     this.dismissible = false,
     this.onDismiss,
+    this.dismissLabel,
     this.action,
     super.key,
   }) : color = ColorVariant.success;
@@ -609,6 +616,7 @@ class ArcaneAlert extends StatefulWidget {
     this.showIcon = true,
     this.dismissible = false,
     this.onDismiss,
+    this.dismissLabel,
     this.action,
     super.key,
   }) : color = ColorVariant.warning;
@@ -622,6 +630,7 @@ class ArcaneAlert extends StatefulWidget {
     this.showIcon = true,
     this.dismissible = false,
     this.onDismiss,
+    this.dismissLabel,
     this.action,
     super.key,
   }) : color = ColorVariant.destructive;
@@ -699,13 +708,14 @@ class AlertBody extends Widget {
   /// A toast floats above the page, and an alert is part of it.
   final bool floating;
   const AlertBody(this.alert, this.dismiss, {this.floating = false});
-  String get _dismissal => 'Dismiss ${alert.title ?? 'alert'}';
+  String get _dismissal =>
+      alert.dismissLabel ?? 'Dismiss ${alert.title ?? 'alert'}';
 
   List<Widget> get actions => [
     ?alert.action,
     if (dismiss != null)
       Button.outline(
-        label: 'Dismiss',
+        label: alert.dismissLabel ?? 'Dismiss',
         semanticLabel: _dismissal,
         onPressed: dismiss,
       ),

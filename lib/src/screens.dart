@@ -334,6 +334,10 @@ class IconButton extends StatelessWidget implements ButtonSource {
   final String? href;
   final String? tooltip;
   final String? semanticLabel;
+  final String? id;
+
+  /// Whether a button that stays down is down, or null for any other.
+  final bool? pressed;
 
   const IconButton({
     required this.icon,
@@ -347,6 +351,8 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   });
 
@@ -361,6 +367,8 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   }) : variant = ButtonVariant.primary;
 
@@ -375,6 +383,8 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   }) : variant = ButtonVariant.secondary;
 
@@ -389,6 +399,8 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   }) : variant = ButtonVariant.outline;
 
@@ -403,6 +415,8 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   }) : variant = ButtonVariant.ghost;
 
@@ -417,11 +431,15 @@ class IconButton extends StatelessWidget implements ButtonSource {
     this.href,
     this.tooltip,
     this.semanticLabel,
+    this.id,
+    this.pressed,
     super.key,
   }) : variant = ButtonVariant.destructive;
 
   @override
   Button get button => Button(
+    id: id,
+    pressed: pressed,
     icon: icon,
     semanticLabel: semanticLabel ?? tooltip ?? icon.description,
     disabled: disabled,

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:arcane_ui/src/runtime.dart';
 import 'package:arcane_ui/src/screens.dart';
+import 'package:arcane_ui/src/sidebar.dart' show NavigationAction;
 import 'package:arcane_ui/src/skin.dart';
 import 'package:arcane_ui/src/widgets.dart';
 import 'package:arcane_ui_theme/arcane_ui_theme.dart';
@@ -38,6 +39,10 @@ class ArcaneHoverCard extends StatefulWidget {
   final FloatingTrigger triggerType;
   final FloatingPosition position;
   final bool? isOpen;
+
+  /// Tells that what a click on the trigger opens is open, though it shows
+  /// elsewhere, such as in a sheet. Without it, [isOpen] tells.
+  final bool? expanded;
   final void Function(bool isOpen)? onOpenChange;
   final bool showArrow;
   final int offset;
@@ -70,6 +75,7 @@ class ArcaneHoverCard extends StatefulWidget {
     this.triggerType = FloatingTrigger.hover,
     this.position = FloatingPosition.top,
     this.isOpen,
+    this.expanded,
     this.onOpenChange,
     this.showArrow = true,
     this.offset = 8,
@@ -116,6 +122,7 @@ class ArcaneHoverCard extends StatefulWidget {
     this.passThrough = false,
     super.key,
   }) : _renderer = true,
+       expanded = null,
        closeOnPress = false;
 
   /// Creates a simple text tooltip that appears on hover.
@@ -163,6 +170,7 @@ class ArcaneHoverCard extends StatefulWidget {
     required Widget content,
     FloatingPosition position = FloatingPosition.bottom,
     bool? isOpen,
+    bool? expanded,
     void Function(bool isOpen)? onOpenChange,
     bool showArrow = true,
     int offset = 8,
@@ -176,6 +184,7 @@ class ArcaneHoverCard extends StatefulWidget {
          position: position,
          triggerType: FloatingTrigger.click,
          isOpen: isOpen,
+         expanded: expanded,
          onOpenChange: onOpenChange,
          showArrow: showArrow,
          offset: offset,
@@ -389,13 +398,58 @@ class FloatingSurface extends Widget {
     super.key,
   });
   bool get hover => card.triggerType == FloatingTrigger.hover;
+
+  /// What the trigger tells of itself.
+  bool get expanded => card.expanded ?? open;
   bool get tooltip => hover && card.closeOnPress;
   Widget get content =>
       card.content ?? Text(card.textContent ?? '', selectable: false);
 
+  /// The tooltip of the button that opens the surface.
+  String? get triggerHint => switch (card.trigger) {
+    _ when tooltip => null,
+    IconButton(tooltip: final String? hint) ||
+    Button(tooltip: final String? hint) => hint,
+    NavigationAction(tooltip: final String? hint) when hover => hint,
+    _ => null,
+  };
+
+  /// Gives a [trigger] that a host has drawn its [hint]. An open surface takes
+  /// the hint away, and it comes back with the next pointer or focus.
+  Widget hinted(Widget trigger, String hint) => ArcaneHoverCard(
+    trigger: trigger,
+    textContent: hint,
+    maxWidth: 250,
+    showArrow: false,
+    closeOnPress: true,
+    isOpen: open ? false : null,
+  );
+
+  /// What opens the surface, without its [triggerHint].
   Widget get trigger {
     final source = card.trigger;
-    if (card.triggerType != FloatingTrigger.click) return source;
+    if (card.triggerType != FloatingTrigger.click) {
+      if (triggerHint == null) return source;
+      return switch (source) {
+        NavigationAction() => NavigationAction(
+          button: source.button,
+          location: source.location,
+          tabStop: source.tabStop,
+          external: source.external,
+          selected: source.selected,
+          expanded: source.expanded,
+        ),
+        IconButton(:final Button button) => switch (button.destination) {
+          final Uri location => NavigationAction(
+            button: button,
+            location: location,
+          ),
+          null => button,
+        },
+        final Button button => Button.from(button, tipped: false),
+        _ => source,
+      };
+    }
     void toggle([VoidCallback? action]) {
       final handler = activate;
       if (handler != null) {
@@ -408,6 +462,8 @@ class FloatingSurface extends Widget {
 
     if (source is IconButton) {
       return Button(
+        id: source.id,
+        pressed: source.pressed,
         icon: source.icon,
         semanticLabel:
             source.semanticLabel ?? source.tooltip ?? source.icon.description,
@@ -435,6 +491,8 @@ class FloatingSurface extends Widget {
       loading: source.loading,
       fullWidth: source.fullWidth,
       truncate: source.truncate,
+      loadingLabel: source.loadingLabel,
+      minWidth: source.minWidth,
       onPressed: () => toggle(source.onPressed),
     );
   }
@@ -548,6 +606,9 @@ class ArcanePopover extends StatelessWidget {
   final Widget content;
   final FloatingPosition position;
   final bool? isOpen;
+
+  /// See [ArcaneHoverCard.expanded].
+  final bool? expanded;
   final void Function(bool isOpen)? onOpenChange;
   final bool showArrow;
   final int offset;
@@ -560,6 +621,7 @@ class ArcanePopover extends StatelessWidget {
     required this.content,
     this.position = FloatingPosition.bottom,
     this.isOpen,
+    this.expanded,
     this.onOpenChange,
     this.showArrow = true,
     this.offset = 8,
@@ -583,6 +645,7 @@ class ArcanePopover extends StatelessWidget {
         _ => position,
       },
       isOpen: isOpen,
+      expanded: expanded,
       onOpenChange: onOpenChange,
       showArrow: showArrow,
       offset: offset,

@@ -1,8 +1,12 @@
 import 'package:arcane_ui/src/glyph.dart';
 import 'package:arcane_ui/src/navigation.dart';
+import 'package:arcane_ui/src/page_window.dart';
 import 'package:arcane_ui/src/runtime.dart';
+import 'package:arcane_ui/src/screens.dart';
 import 'package:arcane_ui/src/widgets.dart';
 
+/// The edge that a menu shares with its trigger, [left] for the start. The page
+/// mirrors both edges when it reads from right to left.
 enum DropdownAlignment { left, right, center }
 
 sealed class ArcaneMenuItem {
@@ -10,7 +14,17 @@ sealed class ArcaneMenuItem {
 
   String get label => '';
   ArcaneGlyph? get icon => null;
+
+  /// A second line. In an item that is off it says why, and the menu opens for
+  /// it even if nothing can be chosen.
+  String? get description => null;
+
+  /// See [MenuItemAction.shortcut].
+  String? get shortcut => null;
   bool get enabled => false;
+
+  /// Whether the arrow keys stop at the item.
+  bool get reachable => enabled || description != null;
 
   /// Selection belongs to the caller. Both adapters use this dispatch so a
   /// disabled item or an already selected radio never changes shared state.
@@ -42,7 +56,15 @@ class MenuItemAction extends ArcaneMenuItem {
   final String label;
   @override
   final ArcaneGlyph? icon;
-  final String? description, shortcut, href;
+  @override
+  final String? description;
+
+  /// The keys that do the same, such as `Mod+D`, `Alt+Up` or `F2`. `Mod` is Cmd
+  /// on an Apple computer and Ctrl elsewhere. The menu calls them as the
+  /// computer does and leaves them out on a phone.
+  @override
+  final String? shortcut;
+  final String? href;
   final ValueChanged<Uri>? onNavigate;
   final bool disabled, destructive;
   final VoidCallback? onSelect;
@@ -85,12 +107,18 @@ class MenuItemCheckbox extends ArcaneMenuItem {
   final String label;
   @override
   final ArcaneGlyph? icon;
+  @override
+  final String? description;
+
+  /// See [MenuItemAction.shortcut].
+  @override
   final String? shortcut;
   final bool checked, disabled;
   final ValueChanged<bool>? onChanged;
   const MenuItemCheckbox({
     required this.label,
     this.icon,
+    this.description,
     required this.checked,
     this.disabled = false,
     this.shortcut,
@@ -105,12 +133,15 @@ class MenuItemRadio extends ArcaneMenuItem {
   final String label;
   @override
   final ArcaneGlyph? icon;
+  @override
+  final String? description;
   final String group, value;
   final bool selected, disabled;
   final ValueChanged<String>? onChanged;
   const MenuItemRadio({
     required this.label,
     this.icon,
+    this.description,
     required this.group,
     required this.value,
     required this.selected,
@@ -129,20 +160,28 @@ class MenuItemSubmenu extends ArcaneMenuItem {
   final List<ArcaneMenuItem> children;
   final String? id;
   final bool disabled;
+
+  /// The way out of the submenu for a finger, which sees one level at a time.
+  /// Null for 'Back to' with the name of the level before.
+  final String? backLabel;
   const MenuItemSubmenu({
     required this.label,
     this.icon,
     required this.children,
     this.disabled = false,
     this.id,
+    this.backLabel,
   });
   @override
-  bool get enabled => !disabled && children.any((item) => item.enabled);
+  bool get enabled => !disabled && children.any((item) => item.reachable);
 }
 
 class ArcaneDropdownMenu extends Widget {
   final String? id;
-  final Widget trigger;
+
+  /// Null for a menu that only hangs [at] a point. It takes no room on the page
+  /// and needs a [menuLabel] and [isOpen].
+  final Widget? trigger;
 
   /// When provided, the trigger supplies its own appearance. The host
   /// supplies a single focusable button with this accessible name.
@@ -167,10 +206,15 @@ class ArcaneDropdownMenu extends Widget {
   /// Reports user opens and dismissals, including outside presses and Escape.
   /// Applying a value supplied through [isOpen] does not echo an event.
   final ValueChanged<bool>? onOpenChange;
+
+  /// Where a menu that opens through [isOpen] hangs, such as at the pointer of
+  /// a right press. The focus then goes back to what had it, and not to the
+  /// trigger.
+  final PointerSpot? at;
   const ArcaneDropdownMenu({
     this.inMenubar = false,
     this.id,
-    required this.trigger,
+    this.trigger,
     this.triggerLabel,
     this.triggerDescription,
     this.menuLabel,
@@ -181,10 +225,17 @@ class ArcaneDropdownMenu extends Widget {
     this.initiallyOpen = false,
     this.isOpen,
     this.onOpenChange,
+    this.at,
     this.keepOpenOnAction = false,
     this.fullWidth = false,
     super.key,
-  }) : assert(width == null || width > 0);
+  }) : assert(width == null || width > 0),
+       assert(
+         trigger != null ||
+             menuLabel != null &&
+                 (isOpen == false || isOpen == true && at != null),
+         'A menu without a trigger needs a menuLabel, isOpen and at',
+       );
 
   Button? get _source => switch (trigger) {
     final Button button => button,
@@ -192,11 +243,20 @@ class ArcaneDropdownMenu extends Widget {
     _ => null,
   };
 
+  /// The tooltip of an icon that opens the menu. A host shows it like the title
+  /// of a box, so that it is gone once the menu is there.
+  String? get triggerHint => switch (trigger) {
+    IconButton(:final String? tooltip) ||
+    Button(:final String? tooltip) => tooltip,
+    _ => null,
+  };
+
   bool _canOpen(Button? button) {
     if (button != null && (button.disabled || button.loading)) return false;
-    return items.any((item) => item.enabled);
+    return items.any((item) => item.reachable);
   }
 
+  /// Whether the menu opens.
   bool get enabled => _canOpen(_source);
 
   Button triggerButton(VoidCallback toggle) {
@@ -222,6 +282,9 @@ class ArcaneDropdownMenu extends Widget {
       disabled: !enabled,
       loading: button.loading,
       truncate: button.truncate,
+      loadingLabel: button.loadingLabel,
+      minWidth: button.minWidth,
+      autofocus: button.autofocus,
       fullWidth: fullWidth || button.fullWidth,
       onPressed: toggle,
     );
