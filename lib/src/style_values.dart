@@ -12,6 +12,9 @@ class LengthScale {
 
   /// The font size of the page and of the element, and the width of its zero.
   final double rem, em, ch;
+
+  /// The size inside the nearest container. Null where there is none.
+  final double? containerWidth, containerHeight;
   const LengthScale({
     this.whole,
     required this.viewportWidth,
@@ -19,6 +22,8 @@ class LengthScale {
     this.rem = 16,
     this.em = 16,
     double? ch,
+    this.containerWidth,
+    this.containerHeight,
   }) : ch = ch ?? em / 2;
 
   LengthScale of(double? whole) => LengthScale(
@@ -28,6 +33,8 @@ class LengthScale {
     rem: rem,
     em: em,
     ch: ch,
+    containerWidth: containerWidth,
+    containerHeight: containerHeight,
   );
 }
 
@@ -46,7 +53,9 @@ enum LengthUnit {
   ch('ch'),
   vw('vw'),
   vh('vh'),
-  dvh('dvh');
+  dvh('dvh'),
+  cqw('cqw'),
+  cqh('cqh');
 
   final String css;
   const LengthUnit(this.css);
@@ -67,6 +76,13 @@ sealed class Length {
 
   /// The height that stays free when a mobile browser shows its bars.
   const factory Length.dvh(double value) = _Measure.dvh;
+
+  /// Hundredths of the width inside the nearest box around this one with a
+  /// [BoxStyle.container], or of the window without one.
+  const factory Length.cqw(double value) = _Measure.cqw;
+
+  /// The same of the height, which takes [BoxStyle.containsHeight].
+  const factory Length.cqh(double value) = _Measure.cqh;
   const factory Length.clamp(Length min, Length value, Length max) = _Clamp;
   const factory Length.min(List<Length> of) = _Least;
   const factory Length.max(List<Length> of) = _Most;
@@ -105,6 +121,8 @@ final class _Measure extends Length {
   const _Measure.vw(this.value) : unit = LengthUnit.vw;
   const _Measure.vh(this.value) : unit = LengthUnit.vh;
   const _Measure.dvh(this.value) : unit = LengthUnit.dvh;
+  const _Measure.cqw(this.value) : unit = LengthUnit.cqw;
+  const _Measure.cqh(this.value) : unit = LengthUnit.cqh;
 
   @override
   String get css => value == 0 && unit == LengthUnit.px ? '0' : _term;
@@ -124,6 +142,10 @@ final class _Measure extends Length {
     LengthUnit.ch => value * scale.ch,
     LengthUnit.vw => value * scale.viewportWidth / 100,
     LengthUnit.vh || LengthUnit.dvh => value * scale.viewportHeight / 100,
+    LengthUnit.cqw =>
+      value * (scale.containerWidth ?? scale.viewportWidth) / 100,
+    LengthUnit.cqh =>
+      value * (scale.containerHeight ?? scale.viewportHeight) / 100,
   };
 
   @override
@@ -645,6 +667,76 @@ class BoxFilter {
       Object.hash(blur, brightness, contrast, grayscale, saturation);
 }
 
+/// How the colors of a box mix with what lies behind it.
+enum BoxBlend {
+  normal('normal'),
+
+  /// Leaves white out, such as the paper around a drawing.
+  multiply('multiply'),
+
+  /// Leaves black out.
+  screen('screen'),
+  overlay('overlay'),
+  darken('darken'),
+  lighten('lighten'),
+  difference('difference');
+
+  final String css;
+  const BoxBlend(this.css);
+}
+
+/// The part of a box that shows. The rest is out of sight and out of reach of
+/// the pointer, and keeps its place.
+@immutable
+sealed class BoxClip {
+  const BoxClip();
+
+  /// A rectangle, this far inside the sides of the box. A side without a value
+  /// stays whole. A shape has no start and no end, only a left and a right side.
+  const factory BoxClip.inset(Insets sides) = InsetClip;
+
+  /// The shape between these points of the box.
+  const factory BoxClip.polygon(List<Shift> points) = PolygonClip;
+
+  /// Shows a box again that an earlier style has cut.
+  static const BoxClip none = NoClip();
+}
+
+final class NoClip extends BoxClip {
+  const NoClip();
+}
+
+final class InsetClip extends BoxClip {
+  final Insets sides;
+  const InsetClip(this.sides);
+
+  /// [sides] with a length for each of the four.
+  Insets get edges {
+    if (sides.start != null || sides.end != null) {
+      throw ArgumentError(
+        'A clip has a left and a right side, no start or end',
+      );
+    }
+    return Insets.zero.merge(sides);
+  }
+
+  @override
+  bool operator ==(Object other) => other is InsetClip && sides == other.sides;
+  @override
+  int get hashCode => sides.hashCode;
+}
+
+final class PolygonClip extends BoxClip {
+  /// From the upper left corner. A percentage refers to the size of the box.
+  final List<Shift> points;
+  const PolygonClip(this.points);
+  @override
+  bool operator ==(Object other) =>
+      other is PolygonClip && sameItems(points, other.points);
+  @override
+  int get hashCode => Object.hashAll(points);
+}
+
 @immutable
 sealed class BoxTransform {
   const BoxTransform();
@@ -721,6 +813,11 @@ enum BoxChange {
   backdrop('backdrop-filter'),
   width('width'),
   height('height'),
+  top('top'),
+  right('right'),
+  bottom('bottom'),
+  left('left'),
+  clip('clip-path'),
   decoration('text-decoration-color'),
   decorationWidth('text-decoration-thickness'),
   outline('outline-color');
@@ -751,6 +848,40 @@ class BoxTransition {
   int get hashCode => Object.hash(Object.hashAll(of), duration, delay, curve);
 }
 
+/// How far the ground of a box reaches.
+enum BoxReach {
+  /// Below the border as well, as it does by itself.
+  border('border-box'),
+  padding('padding-box'),
+  content('content-box');
+
+  final String css;
+  const BoxReach(this.css);
+}
+
+/// Lets the lower end of a box that scrolls run out softly for as long as more
+/// lies below it.
+@immutable
+class ScrollFade {
+  /// How many pixels it takes.
+  final double length;
+
+  /// How much of the way down it stays whole, from 0 up to less than 1. From
+  /// there it goes away, until nothing of it is left at the end.
+  final double until;
+  const ScrollFade(this.length, {this.until = .85})
+    : assert(length >= 0, 'A fade has a length of 0 pixels or more.'),
+      assert(until >= 0 && until < 1, 'A fade ends on its way down.');
+
+  /// Stops a fade that an earlier style has set.
+  static const ScrollFade none = ScrollFade(0);
+  @override
+  bool operator ==(Object other) =>
+      other is ScrollFade && length == other.length && until == other.until;
+  @override
+  int get hashCode => Object.hash(length, until);
+}
+
 /// How a box with the tag `details` opens and closes its content.
 @immutable
 class BoxFold {
@@ -776,8 +907,9 @@ sealed class Track {
   const factory Track.sized(Length size) = SizedTrack;
   const factory Track.between(Length min, Length max) = BetweenTrack;
 
-  /// As many equal columns as fit, each at least [min] wide.
-  const factory Track.fitting(Length min) = FittingTrack;
+  /// As many equal columns as fit, each at least [min] wide. A row with fewer
+  /// boxes stretches them, or [keepsEmpty] leaves the rest of it free.
+  const factory Track.fitting(Length min, {bool keepsEmpty}) = FittingTrack;
   static const Track auto = SizedTrack(Length.auto);
 
   /// Equal shares, such as three cards in a row.
@@ -838,13 +970,18 @@ final class BetweenTrack extends Track {
 
 final class FittingTrack extends Track {
   final Length min;
-  const FittingTrack(this.min);
+  final bool keepsEmpty;
+  const FittingTrack(this.min, {this.keepsEmpty = false});
   @override
-  String get css => 'repeat(auto-fit, minmax(${min.css}, 1fr))';
+  String get css =>
+      'repeat(${keepsEmpty ? 'auto-fill' : 'auto-fit'}, minmax(${min.css}, 1fr))';
   @override
-  bool operator ==(Object other) => other is FittingTrack && min == other.min;
+  bool operator ==(Object other) =>
+      other is FittingTrack &&
+      min == other.min &&
+      keepsEmpty == other.keepsEmpty;
   @override
-  int get hashCode => min.hashCode;
+  int get hashCode => Object.hash(min, keepsEmpty);
 }
 
 /// The cells that a box takes in one direction of a grid. Lines count from 1,

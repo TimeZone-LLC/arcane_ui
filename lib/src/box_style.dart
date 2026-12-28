@@ -12,6 +12,9 @@ enum BoxDisplay {
   flex('flex'),
   inlineFlex('inline-flex'),
   grid('grid'),
+
+  /// Only its children take part in the layout, in the box around it.
+  contents('contents'),
   none('none');
 
   final String css;
@@ -43,7 +46,22 @@ enum LineFilling { greedy, balance, pretty }
 enum WordBreaking { normal, breakWord, anywhere }
 
 /// Where an inline box sits in its line, or the content of a cell in its row.
-enum LineSeat { baseline, top, middle, bottom }
+enum LineSeat {
+  baseline('baseline'),
+  top('top'),
+  middle('middle'),
+  bottom('bottom'),
+
+  /// Above the baseline, as the 2 in a square metre. In a cell this and
+  /// [lowered] are the [baseline].
+  raised('super'),
+
+  /// Below the baseline, as the 2 in the formula of water.
+  lowered('sub');
+
+  final String css;
+  const LineSeat(this.css);
+}
 
 enum BoxCursor {
   normal,
@@ -53,6 +71,7 @@ enum BoxCursor {
   grabbing,
   notAllowed,
   zoomIn,
+  zoomOut,
 
   /// Over something that can go anywhere on its ground.
   move,
@@ -75,6 +94,29 @@ enum TextPicking { auto, none, all }
 enum TouchPanning { auto, vertical, horizontal, none }
 
 enum TableLines { separate, collapse }
+
+/// A sign or a line that belongs to the look of a box and not to what it says.
+/// Nobody can select or copy it.
+@immutable
+class BoxPiece {
+  /// Null keeps the text of an earlier style. Without any the piece is empty.
+  final String? text;
+
+  /// The changes in [BoxStyle.on] follow the box that the piece belongs to.
+  final BoxStyle style;
+  const BoxPiece(this.style, {this.text});
+
+  /// This piece with [other] over it.
+  BoxPiece under(BoxPiece? other) => other == null
+      ? this
+      : BoxPiece(style.under(other.style), text: other.text ?? text);
+
+  @override
+  bool operator ==(Object other) =>
+      other is BoxPiece && text == other.text && style == other.style;
+  @override
+  int get hashCode => Object.hash(text, style);
+}
 
 /// The look of a [StyledBox]. A null field leaves the value to an earlier
 /// style, to the text around the box, or to the plain box itself.
@@ -163,10 +205,18 @@ class BoxStyle {
   final bool? anchorsScroll;
   final Insets? scrollMargin;
   final Insets? scrollPadding;
+
+  /// Takes the place of an [animation] and a [mask], until a later style sets
+  /// one of them. A renderer that cannot follow the scroll position leaves it
+  /// out.
+  final ScrollFade? scrollFade;
   final Color? background;
 
   /// Pictures and gradients over [background]. The first one is on top.
   final List<BoxFill>? fills;
+
+  /// How far [background] and [fills] go below the border and the padding.
+  final BoxReach? groundReach;
   final BoxLines? border;
   final BoxCorners? corners;
   final List<Shade>? shadows;
@@ -180,6 +230,7 @@ class BoxStyle {
   final bool? visible;
   final BoxFilter? filter;
   final BoxFilter? backdrop;
+  final BoxBlend? blend;
 
   /// Shows the box only where every picture is opaque.
   final List<BoxFill>? mask;
@@ -193,6 +244,10 @@ class BoxStyle {
 
   /// Hides the box from sight and keeps it for screen readers.
   final bool? clipped;
+
+  /// Cuts the box to a shape. The later one of it and [clipped] counts, and in
+  /// one style this one.
+  final BoxClip? clip;
 
   /// How a picture fills its box.
   final BoxFit? fit;
@@ -212,6 +267,10 @@ class BoxStyle {
 
   /// Line height as a multiple of the font size.
   final double? leading;
+
+  /// Line height that the boxes inside keep with letters of another size. The
+  /// later one of it and [leading] counts.
+  final Length? lineHeight;
   final Length? tracking;
   final bool? tabularFigures;
 
@@ -249,12 +308,20 @@ class BoxStyle {
   /// name serves any query that gives none.
   final String? container;
 
+  /// Lets the box measure its height as well, for [Length.cqh]. It then takes
+  /// none from what is in it.
+  final bool? containsHeight;
+
   /// The mark of a box with the tag [BoxTag.li], in the margin on its left.
   /// The boxes inside inherit it.
   final BoxMarker? marker;
   final Color? markerColor;
   final TableLines? tableLines;
   final bool? fixedColumns;
+
+  /// Drawn at the start and at the end of the box, before and behind its
+  /// children.
+  final BoxPiece? before, after;
 
   final List<BoxOn> on;
 
@@ -310,8 +377,10 @@ class BoxStyle {
     this.anchorsScroll,
     this.scrollMargin,
     this.scrollPadding,
+    this.scrollFade,
     this.background,
     this.fills,
+    this.groundReach,
     this.border,
     this.corners,
     this.shadows,
@@ -321,11 +390,13 @@ class BoxStyle {
     this.visible,
     this.filter,
     this.backdrop,
+    this.blend,
     this.mask,
     this.transform,
     this.shift,
     this.pivot,
     this.clipped,
+    this.clip,
     this.fit,
     this.fitPoint,
     this.color,
@@ -334,6 +405,7 @@ class BoxStyle {
     this.weight,
     this.slant,
     this.leading,
+    this.lineHeight,
     this.tracking,
     this.tabularFigures,
     this.textShadows,
@@ -358,10 +430,13 @@ class BoxStyle {
     this.animation,
     this.fold,
     this.container,
+    this.containsHeight,
     this.marker,
     this.markerColor,
     this.tableLines,
     this.fixedColumns,
+    this.before,
+    this.after,
     this.on = const [],
   });
 
@@ -441,8 +516,12 @@ class BoxStyle {
     scrollMargin: scrollMargin?.merge(other.scrollMargin) ?? other.scrollMargin,
     scrollPadding:
         scrollPadding?.merge(other.scrollPadding) ?? other.scrollPadding,
+    scrollFade:
+        other.scrollFade ??
+        (other.mask == null && other.animation == null ? scrollFade : null),
     background: other.background ?? background,
     fills: other.fills ?? fills,
+    groundReach: other.groundReach ?? groundReach,
     border: border?.merge(other.border) ?? other.border,
     corners: corners?.merge(other.corners) ?? other.corners,
     shadows: other.shadows ?? shadows,
@@ -452,11 +531,13 @@ class BoxStyle {
     visible: other.visible ?? visible,
     filter: other.filter ?? filter,
     backdrop: other.backdrop ?? backdrop,
-    mask: other.mask ?? mask,
+    blend: other.blend ?? blend,
+    mask: other.mask ?? (_fadesUnder(other) ? null : mask),
     transform: other.transform ?? transform,
     shift: other.shift ?? shift,
     pivot: other.pivot ?? pivot,
-    clipped: other.clipped ?? clipped,
+    clipped: other.clipped ?? (other.clip == null ? clipped : null),
+    clip: other.clip ?? (other.clipped == null ? clip : null),
     fit: other.fit ?? fit,
     fitPoint: other.fitPoint ?? fitPoint,
     color: other.color ?? color,
@@ -464,7 +545,8 @@ class BoxStyle {
     fontSize: other.fontSize ?? fontSize,
     weight: other.weight ?? weight,
     slant: other.slant ?? slant,
-    leading: other.leading ?? leading,
+    leading: other.leading ?? (other.lineHeight == null ? leading : null),
+    lineHeight: other.lineHeight ?? (other.leading == null ? lineHeight : null),
     tracking: other.tracking ?? tracking,
     tabularFigures: other.tabularFigures ?? tabularFigures,
     textShadows: other.textShadows ?? textShadows,
@@ -486,17 +568,25 @@ class BoxStyle {
     keepsColors: other.keepsColors ?? keepsColors,
     touchPanning: other.touchPanning ?? touchPanning,
     transitions: other.transitions ?? transitions,
-    animation: other.animation ?? animation,
+    animation: other.animation ?? (_fadesUnder(other) ? null : animation),
     fold: other.fold ?? fold,
     container: other.container ?? container,
+    containsHeight: other.containsHeight ?? containsHeight,
     marker: other.marker ?? marker,
     markerColor: other.markerColor ?? markerColor,
     tableLines: other.tableLines ?? tableLines,
     fixedColumns: other.fixedColumns ?? fixedColumns,
+    before: before?.under(other.before) ?? other.before,
+    after: after?.under(other.after) ?? other.after,
     on: on,
   );
 
   bool get _setsSides => left != null && right != null;
+
+  /// Whether a fade has taken the place of the mask and the animation of this
+  /// style by the time that [other] is over it.
+  bool _fadesUnder(BoxStyle other) =>
+      scrollFade != null || other.scrollFade != null;
 
   /// This style with [start] and [end] as the sides that they are in a text of
   /// that direction. The changes in [on] stay out.
@@ -578,8 +668,10 @@ class BoxStyle {
     anchorsScroll,
     scrollMargin,
     scrollPadding,
+    scrollFade,
     background,
     fills,
+    groundReach,
     border,
     corners,
     shadows,
@@ -589,11 +681,13 @@ class BoxStyle {
     visible,
     filter,
     backdrop,
+    blend,
     mask,
     transform,
     shift,
     pivot,
     clipped,
+    clip,
     fit,
     fitPoint,
     color,
@@ -602,6 +696,7 @@ class BoxStyle {
     weight,
     slant,
     leading,
+    lineHeight,
     tracking,
     tabularFigures,
     textShadows,
@@ -626,10 +721,13 @@ class BoxStyle {
     animation,
     fold,
     container,
+    containsHeight,
     marker,
     markerColor,
     tableLines,
     fixedColumns,
+    before,
+    after,
   ];
 
   @override

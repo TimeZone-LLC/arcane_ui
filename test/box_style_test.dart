@@ -55,6 +55,24 @@ void main() {
       );
     });
 
+    test('follows the box around it, or the window without one', () {
+      const Length wide = Length.min([
+        .cqw(100),
+        .times(.cqh(100), 1.5),
+        .px(900),
+      ]);
+      expect(wide.css, 'min(100cqw, (100cqh * 1.5), 900px)');
+      expect(wide.resolve(_desk), 900);
+      const LengthScale boxed = LengthScale(
+        viewportWidth: 1000,
+        viewportHeight: 800,
+        containerWidth: 600,
+        containerHeight: 300,
+      );
+      expect(wide.resolve(boxed), 450);
+      expect(const Length.cqw(5).resolve(boxed.of(40)), 30);
+    });
+
     test('lets the smaller limit of a clamp win like a browser', () {
       expect(const Length.clamp(.px(60), .px(10), .px(20)).resolve(_desk), 60);
     });
@@ -204,6 +222,19 @@ void main() {
     expect(identical(plain.facing(rightToLeft: true), plain), isTrue);
   });
 
+  test('the circles of a drawing compare by what they draw', () {
+    // ignore: prefer_const_constructors
+    final DrawingCircle lens = DrawingCircle(8, 8, 6);
+    expect(lens, const DrawingCircle(8, 8, 6));
+    expect(lens.hashCode, const DrawingCircle(8, 8, 6).hashCode);
+    expect(lens, isNot(const DrawingCircle(8, 8, 5)));
+  });
+
+  test('a box around a text takes a place in the order of the Tab key', () {
+    expect(StyledBox.text('Plans', tabIndex: -1).tabIndex, -1);
+    expect(StyledBox.text('Plans').tabIndex, isNull);
+  });
+
   test('drawing fills compare by what they draw', () {
     DrawingFill arrow(String path) => DrawingFill([path, 'M7 17 17 7']);
     expect(arrow('M7 7h10v10'), arrow('M7 7h10v10'));
@@ -213,5 +244,142 @@ void main() {
           const DrawingFill(['M7 7h10'], stroke: 3),
       isFalse,
     );
+  });
+
+  test('the later height of a line counts, as a factor or a length', () {
+    const BoxStyle factor = BoxStyle(leading: 1.5);
+    const BoxStyle fixed = BoxStyle(lineHeight: Length.px(20));
+    expect(factor.under(fixed), fixed);
+    expect(fixed.under(factor), factor);
+    expect(fixed.under(const BoxStyle(weight: 600)).lineHeight, isNotNull);
+  });
+
+  test('a box is cut to a shape that compares by value', () {
+    BoxClip corner(double side) => BoxClip.polygon([
+      const Shift(),
+      Shift(x: Length.px(side)),
+      Shift(y: Length.px(side)),
+    ]);
+    expect(corner(8), corner(8));
+    expect(corner(8).hashCode, corner(8).hashCode);
+    expect(corner(8) == corner(9), isFalse);
+    const BoxClip shut = BoxClip.inset(Insets.only(bottom: Length.full));
+    expect(shut == const BoxClip.inset(Insets.zero), isFalse);
+    expect(
+      const InsetClip(Insets.only(bottom: Length.full)).edges,
+      Insets.zero.merge(const Insets.only(bottom: Length.full)),
+    );
+    expect(
+      () => const InsetClip(Insets.only(start: Length.px(4))).edges,
+      throwsArgumentError,
+    );
+    expect(
+      BoxStyle.spokenOnly.under(const BoxStyle(clip: BoxClip.none)).clip,
+      BoxClip.none,
+    );
+  });
+
+  test('every new field counts when styles merge and compare', () {
+    const List<BoxStyle> styles = [
+      BoxStyle(scrollFade: ScrollFade(40)),
+      BoxStyle(scrollFade: ScrollFade(40, until: .5)),
+      BoxStyle(groundReach: BoxReach.content),
+      BoxStyle(blend: BoxBlend.screen),
+      BoxStyle(clip: BoxClip.inset(Insets.zero)),
+      BoxStyle(lineHeight: Length.px(20)),
+      BoxStyle(containsHeight: true),
+      BoxStyle(before: BoxPiece(BoxStyle(), text: '/')),
+      BoxStyle(before: BoxPiece(BoxStyle(), text: '-')),
+      BoxStyle(after: BoxPiece(BoxStyle(opacity: .5))),
+    ];
+    for (int i = 1; i < styles.length; i++) {
+      expect(styles[i] == styles[i - 1], isFalse);
+    }
+    for (final BoxStyle style in styles) {
+      expect(style, isNot(const BoxStyle()));
+      expect(const BoxStyle(order: 1).under(style), isNot(style));
+      expect(const BoxStyle().under(style), style);
+      expect(style.under(const BoxStyle()), style);
+      expect(style.under(const BoxStyle()).hashCode, style.hashCode);
+    }
+  });
+
+  test('the later way to cut a box counts, like the later rule of a page', () {
+    const BoxStyle shape = BoxStyle(clip: BoxClip.inset(Insets.zero));
+    const BoxStyle hidden = BoxStyle(clipped: true);
+    expect(shape.under(hidden), hidden);
+    expect(hidden.under(shape), shape);
+    expect(shape.under(const BoxStyle(opacity: .5)).clip, shape.clip);
+    expect(layersOf(const [shape, hidden]).single.style, hidden);
+  });
+
+  test('a fade and what it takes the place of give way to the later one', () {
+    const BoxStyle fade = BoxStyle(scrollFade: ScrollFade(40));
+    const BoxStyle mask = BoxStyle(mask: [PictureFill('dots.png')]);
+    const BoxStyle spin = BoxStyle(
+      animation: BoxAnimation([
+        BoxFrame(1, BoxStyle(opacity: 0)),
+      ], duration: Duration(seconds: 1)),
+    );
+    for (final BoxStyle other in const [mask, spin]) {
+      expect(other.under(fade), fade);
+      expect(fade.under(other), other);
+    }
+    expect(spin.under(fade).under(mask), mask);
+    expect(mask.under(spin).mask, mask.mask);
+    expect(fade.under(const BoxStyle(opacity: .5)).scrollFade, fade.scrollFade);
+  });
+
+  test('a fade says what is wrong with its numbers', () {
+    expect(() => ScrollFade(-1), throwsA(isA<AssertionError>()));
+    for (final double until in const [-.1, 1]) {
+      expect(
+        () => ScrollFade(40, until: until),
+        throwsA(isA<AssertionError>()),
+      );
+    }
+  });
+
+  test('a field says what is wrong with its numbers', () {
+    for (final StyledField Function() field in [
+      () => StyledField(lines: 0),
+      () => StyledField(maxLength: 0),
+      () => StyledField(lines: 2, type: TextInputType.password),
+    ]) {
+      expect(field, throwsA(isA<AssertionError>()));
+    }
+  });
+
+  test('choices and the bars of a page compare by value', () {
+    SelectItem item(String text) => SelectItem('1', text: text);
+    expect(item('One'), item('One'));
+    expect(item('One').hashCode, item('One').hashCode);
+    expect(item('One') == item('Two'), isFalse);
+    PageScrollbar bar({required bool keepsRoom}) =>
+        PageScrollbar(thumb: const Color(0xff101010), keepsRoom: keepsRoom);
+    expect(bar(keepsRoom: true), bar(keepsRoom: true));
+    expect(bar(keepsRoom: true).hashCode, bar(keepsRoom: true).hashCode);
+    expect(bar(keepsRoom: true) == bar(keepsRoom: false), isFalse);
+  });
+
+  test('a piece keeps its text under a later look', () {
+    const BoxStyle dot = BoxStyle(
+      before: BoxPiece(BoxStyle(opacity: .3), text: '/'),
+    );
+    const BoxStyle loud = BoxStyle(
+      before: BoxPiece(BoxStyle(opacity: 1)),
+      after: BoxPiece(BoxStyle(width: Length.px(2))),
+    );
+    final BoxStyle both = dot.under(loud);
+    expect(both.before, const BoxPiece(BoxStyle(opacity: 1), text: '/'));
+    expect(both.after, loud.after);
+    expect(dot.under(const BoxStyle(opacity: 1)).before, dot.before);
+  });
+
+  test('columns that fit compare by whether they stay empty', () {
+    const Track kept = Track.fitting(Length.px(200), keepsEmpty: true);
+    expect(kept, const Track.fitting(Length.px(200), keepsEmpty: true));
+    expect(kept == const Track.fitting(Length.px(200)), isFalse);
+    expect(kept.css, 'repeat(auto-fill, minmax(200px, 1fr))');
   });
 }

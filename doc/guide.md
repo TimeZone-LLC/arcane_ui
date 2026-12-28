@@ -158,6 +158,26 @@ Widget planLink(String name, String price, String href) => StyledBox(
 
 `on` holds the changes for a condition. `BoxWhen` covers window and container widths, hover, focus, pressed and open boxes, and preferences such as reduced motion. A box can also follow another one: name that box in its `groups`, then use `BoxWhen.around` in a box within it or `BoxWhen.inside` in a box around it.
 
+A tag says what a box is and gives it no look. `BoxTag.b` stays as light as the words around it, and `BoxTag.sup` stays on the line until `LineSeat` moves it:
+
+```dart
+const Widget squareMetres = StyledBox(
+  tag: BoxTag.span,
+  children: [
+    TextRun('40 m'),
+    StyledBox(
+      tag: BoxTag.sup,
+      styles: [
+        BoxStyle(fontSize: Length.em(.7), lineSeat: LineSeat.raised),
+      ],
+      children: [TextRun('2')],
+    ),
+  ],
+);
+```
+
+`LineSeat.lowered` does the same below the line. In a row of links or pictures, `BoxSemantics.current` tells a screen reader which one is on screen: `BoxCurrent.page` for a link to the open page, and `BoxCurrent.item` for anything without a name of its own.
+
 Put a `StyledPage` at the root in place of a `Theme`. Its style fills the window, and `focus` draws the keyboard focus on every box that has no focus style of its own.
 
 ```dart
@@ -172,7 +192,79 @@ Widget page(Widget content) => StyledPage(
 );
 ```
 
-`StyledImage`, `StyledDrawing` and `StyledField` cover pictures, vector drawings and text input. To scroll, measure or find a box from code, use `PageWindow.of(context)`. Choose column counts with `BoxWhen` and not with `LayoutBuilder`, because the server does not know the window of the visitor.
+A box with a `container` lends its size to the boxes inside: `Length.cqw` and `Length.cqh` are shares of it, and `BoxWhen.boxAtLeast` and `BoxWhen.boxAtMost` follow it. `before` and `after` draw a line or a sign that belongs to the look and not to the text. `clip` cuts a box to a shape and `blend` mixes it with what lies behind it.
+
+```dart
+const BoxStyle poster = BoxStyle(
+  position: BoxPosition.relative,
+  aspectRatio: 16 / 9,
+  container: '',
+  containsHeight: true,
+);
+
+const BoxStyle posterTitle = BoxStyle(
+  fontSize: Length.min([Length.cqw(12), Length.cqh(24)]),
+  after: BoxPiece(
+    BoxStyle(
+      position: BoxPosition.absolute,
+      left: Length.zero,
+      bottom: Length.zero,
+      width: Length.full,
+      height: Length.px(3),
+      background: ink,
+      clip: BoxClip.inset(Insets.only(right: Length.full)),
+      transitions: [
+        BoxTransition([BoxChange.clip], duration: Duration(milliseconds: 200)),
+      ],
+      on: [BoxOn(BoxWhen.hovered, BoxStyle(clip: BoxClip.inset(Insets.zero)))],
+    ),
+  ),
+);
+```
+
+`StyledImage` and `StyledDrawing` cover pictures and vector drawings. A drawing has lines, a `fill` or both, in a grid of any shape. Give its circles as `circles`, such as `DrawingCircle(8, 8, 6)` under the handle of a lens, because a browser draws them rounder than arcs in a path. `StyledField` takes a line of text, or a longer one with `lines`. `StyledSelect` opens the list of choices of the platform, and shows its `value` until you give it another one. It has no look of its own, so lay it over the box that shows the choice, with an opacity of 0:
+
+```dart
+Widget country(String? chosen, ValueChanged<String> onChanged) => StyledBox(
+  styles: const [
+    BoxStyle(
+      position: BoxPosition.relative,
+      padding: Insets.all(Length.px(12)),
+      border: BoxLines.all(BoxLine(1, ink)),
+      on: [
+        BoxOn(BoxWhen.focusWithin, BoxStyle(shadows: [Shade(ink, spread: 1)])),
+      ],
+    ),
+  ],
+  children: [
+    StyledBox(
+      semantics: BoxSemantics.decoration,
+      children: [TextRun(chosen ?? 'Country')],
+    ),
+    StyledSelect(
+      items: const [SelectItem('Austria'), SelectItem('Norway')],
+      value: chosen,
+      placeholder: 'Country',
+      semantics: const BoxSemantics(label: 'Country'),
+      onChanged: onChanged,
+      styles: const [
+        BoxStyle(
+          position: BoxPosition.absolute,
+          top: Length.zero,
+          left: Length.zero,
+          width: Length.full,
+          height: Length.full,
+          opacity: 0,
+        ),
+      ],
+    ),
+  ],
+);
+```
+
+A box with the tag `BoxTag.dialog` lies over the window for as long as the app has it, and asks to go with `onDismiss`.
+
+To scroll, measure or find a box from code, use `PageWindow.of(context)`. Its `focus` selects the text of a field with one line. Pass `selects: false` to leave the caret where it was. Choose column counts with `BoxWhen` and not with `LayoutBuilder`, because the server does not know the window of the visitor.
 
 ## Build an editor or a console
 

@@ -124,8 +124,10 @@ abstract interface class PageWindow {
   /// Whether the focus shows, as it does after a key and not after a click.
   bool get showsFocus;
 
-  /// Gives a box the focus, also one that the Tab key passes over.
-  void focus(String id, {bool scrolls = true});
+  /// Gives a box the focus, also one that the Tab key passes over. The text of
+  /// a field with one line is selected, as after that key. Without [selects]
+  /// the caret stays where it was.
+  void focus(String id, {bool scrolls = true, bool selects = true});
 
   /// Moves the focus by [step] places among the controls in the boxes [ids],
   /// in the order of the page. From outside it enters at the first one, or

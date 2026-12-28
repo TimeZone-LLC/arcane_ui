@@ -25,7 +25,8 @@ class FieldWindow implements PageWindow {
   }
 
   @override
-  void focus(String id, {bool scrolls = true}) => focused.add(id);
+  void focus(String id, {bool scrolls = true, bool selects = true}) =>
+      focused.add(id);
   @override
   void reveal(String id, {bool smooth = false, bool nearest = false}) {}
   @override

@@ -137,6 +137,14 @@ enum BoxTag {
   dd,
   details,
   summary,
+
+  /// Lies over the window and everything in it, whatever their layers, and
+  /// keeps the reader inside for as long as it is there. It has no ground, and
+  /// asks to go with [StyledBox.onDismiss].
+  dialog,
+
+  /// What finds something on the page or in the app.
+  search,
   button,
   table(BoxLayoutKind.table),
   caption(BoxLayoutKind.tableCaption),
@@ -150,9 +158,15 @@ enum BoxTag {
   a(BoxLayoutKind.inline),
   strong(BoxLayoutKind.inline),
   em(BoxLayoutKind.inline),
+
+  /// Stands out, such as a name, and is no more important than what is around.
+  b(BoxLayoutKind.inline),
   code(BoxLayoutKind.inline),
   kbd(BoxLayoutKind.inline),
   del(BoxLayoutKind.inline),
+
+  /// What does not hold any more, such as an old price.
+  s(BoxLayoutKind.inline),
   sup(BoxLayoutKind.inline),
   sub(BoxLayoutKind.inline),
   time(BoxLayoutKind.inline),
@@ -181,6 +195,9 @@ enum BoxRole {
   alert('alert'),
   button('button'),
   cell('cell'),
+
+  /// Says with [BoxSemantics.checked] or [BoxSemantics.mixed] what it stands at.
+  checkbox('checkbox'),
   columnHeader('columnheader'),
   combobox('combobox'),
   dialog('dialog'),
@@ -217,6 +234,9 @@ enum BoxRole {
   tab('tab'),
   tabList('tablist'),
   tabPanel('tabpanel'),
+
+  /// Turns something on or off at once, by [BoxSemantics.checked].
+  toggle('switch'),
   tooltip('tooltip'),
   tree('tree'),
   treeItem('treeitem');
@@ -225,8 +245,19 @@ enum BoxRole {
   const BoxRole(this.name);
 }
 
-/// The place that a link leads to, as seen from the page on screen.
-enum BoxCurrent { page, location, step, item }
+/// What the current one of several boxes stands for.
+enum BoxCurrent {
+  /// The page on screen, in the link to it.
+  page('page'),
+  location('location'),
+  step('step'),
+
+  /// Anything else, such as the picture of a row that is seen in large.
+  item('true');
+
+  final String name;
+  const BoxCurrent(this.name);
+}
 
 enum BoxLive { polite, assertive }
 
@@ -293,6 +324,10 @@ class BoxSemantics {
   final String? roleDescription;
   final bool? expanded, selected, pressed, checked;
   final BoxCurrent? current;
+
+  /// The keys that do something with the box while it has the focus, such as
+  /// `ArrowLeft Delete`.
+  final String? keys;
   final BoxLive? live;
   final BoxPopup? popup;
   final BoxRange? range;
@@ -306,6 +341,10 @@ class BoxSemantics {
   /// Reads the whole box after a change in one part of it.
   final bool atomic;
   final bool busy, invalid, modal;
+
+  /// Whether only some of what a checkbox stands for is chosen. It wins over
+  /// [checked].
+  final bool mixed;
 
   /// Says that a control has no effect for now. Unlike [StyledBox.disabled] it
   /// can still take the focus, so a reader can find it.
@@ -326,6 +365,7 @@ class BoxSemantics {
     this.pressed,
     this.checked,
     this.current,
+    this.keys,
     this.live,
     this.popup,
     this.range,
@@ -335,6 +375,7 @@ class BoxSemantics {
     this.busy = false,
     this.invalid = false,
     this.modal = false,
+    this.mixed = false,
     this.disabled = false,
     this.hidden = false,
   });
@@ -356,7 +397,9 @@ class StyledBox extends Widget {
   /// does not count.
   ///
   /// A browser gets it on the box itself. Each new style in [styles] is a rule
-  /// that stays in its sheet.
+  /// that stays in its sheet, and only there it takes an animation, a fold, a
+  /// [BoxStyle.scrollFade] or the pieces [BoxStyle.before] and
+  /// [BoxStyle.after].
   final BoxStyle? moving;
 
   /// Null reads as the page does.
@@ -436,6 +479,10 @@ class StyledBox extends Widget {
   final bool open;
   final ValueChanged<bool>? onToggle;
 
+  /// Asks to close a box with the tag [BoxTag.dialog], by the Escape key or the
+  /// way back of a phone. The box stays until the app leaves it out.
+  final VoidCallback? onDismiss;
+
   /// The machine form of a date in a box with the tag [BoxTag.time].
   final String? dateTime;
 
@@ -476,6 +523,7 @@ class StyledBox extends Widget {
     this.title,
     this.open = false,
     this.onToggle,
+    this.onDismiss,
     this.dateTime,
     this.labelFor,
     this.columnSpan = 1,
@@ -496,6 +544,7 @@ class StyledBox extends Widget {
     String? href,
     bool newTab = false,
     VoidCallback? onTap,
+    int? tabIndex,
     String? title,
     Key? key,
   }) : this(
@@ -509,6 +558,7 @@ class StyledBox extends Widget {
          href: href,
          newTab: newTab,
          onTap: onTap,
+         tabIndex: tabIndex,
          title: title,
          key: key,
        );
@@ -547,6 +597,11 @@ class StyledImage extends Widget {
   /// Runs once the picture is there, also if it came from a cache.
   final VoidCallback? onLoaded;
   final List<BoxStyle> styles;
+
+  /// As in [StyledBox].
+  final BoxStyle? moving;
+  final String? id;
+  final List<String> groups;
   const StyledImage(
     this.source, {
     required this.alt,
@@ -558,28 +613,95 @@ class StyledImage extends Widget {
     this.draggable = true,
     this.onLoaded,
     this.styles = const [],
+    this.moving,
+    this.id,
+    this.groups = const [],
     super.key,
   });
 }
 
-/// A line drawing in the color of the text around it.
+/// How an open line of a [StyledDrawing] ends.
+enum DrawingEnds {
+  round('round'),
+
+  /// At its last point.
+  flat('butt'),
+
+  /// Half the width of the line behind it.
+  square('square');
+
+  final String css;
+  const DrawingEnds(this.css);
+}
+
+/// The corners between two lines of a [StyledDrawing].
+enum DrawingCorners {
+  round('round'),
+  sharp('miter'),
+  cut('bevel');
+
+  final String css;
+  const DrawingCorners(this.css);
+}
+
+/// A circle in a [StyledDrawing], with its middle in the grid of the paths.
+@immutable
+class DrawingCircle {
+  final double x, y, radius;
+  const DrawingCircle(this.x, this.y, this.radius);
+  @override
+  bool operator ==(Object other) =>
+      other is DrawingCircle &&
+      x == other.x &&
+      y == other.y &&
+      radius == other.radius;
+  @override
+  int get hashCode => Object.hash(x, y, radius);
+}
+
+/// A drawing in the color of the text around it.
 class StyledDrawing extends Widget {
   /// The outlines in the notation of an SVG path.
   final List<String> paths;
 
-  /// The side of the square that [paths] are drawn in.
-  final double grid;
-  final double stroke;
+  /// Lie under the [paths]. A browser draws them rounder than arcs in a path.
+  final List<DrawingCircle> circles;
 
-  /// The side of the drawing on the page.
+  /// The side of the square that the drawing is made in, or its width where
+  /// [gridHeight] is another one.
+  final double grid;
+  final double? gridHeight;
+
+  /// The width of the lines. A drawing with 0 has none and shows by its [fill].
+  final double stroke;
+  final DrawingEnds ends;
+  final DrawingCorners corners;
+
+  /// The color inside the outlines, such as [TextInk].
+  final Color? fill;
+
+  /// The side of the drawing on the page, unless it has a [width] or [height]
+  /// of its own.
   final double size;
+  final double? width, height;
   final List<BoxStyle> styles;
+
+  /// As in [StyledBox].
+  final List<String> groups;
   const StyledDrawing(
     this.paths, {
+    this.circles = const [],
     this.grid = 24,
+    this.gridHeight,
     this.stroke = 2,
+    this.ends = DrawingEnds.round,
+    this.corners = DrawingCorners.round,
+    this.fill,
     this.size = 16,
+    this.width,
+    this.height,
     this.styles = const [],
+    this.groups = const [],
     super.key,
   });
 }
@@ -591,12 +713,20 @@ enum FieldKeypad {
   /// Digits only. A field that takes a minus sign needs [letters].
   whole,
   decimal,
+
+  /// With a slash and a dot at hand, for a link.
+  address,
 }
 
 /// A line of text to fill in. Like [StyledBox] it has no look of its own: no
 /// frame, no padding, and the letters of the text around it.
 class StyledField extends Widget {
   final TextInputType type;
+
+  /// Takes a text on several lines and shows this many of them, until a style
+  /// gives the field a height. The Enter key then starts a new line, so
+  /// [onSubmitted] does not run.
+  final int? lines;
   final FieldKeypad keypad;
 
   /// The text to show. A field without it keeps what the reader types.
@@ -612,6 +742,9 @@ class StyledField extends Widget {
   final String? autocomplete;
   final bool spellcheck, autofocus, required, readOnly, disabled;
 
+  /// The most letters that the reader can type.
+  final int? maxLength;
+
   /// Shows a button that empties the field once it holds text. It needs the
   /// type [TextInputType.search].
   final bool clearable;
@@ -626,8 +759,12 @@ class StyledField extends Widget {
   /// The look of [placeholder] over that of the field. Only its text fields
   /// and its opacity apply.
   final BoxStyle? placeholderStyle;
+
+  /// As in [StyledBox].
+  final List<String> groups;
   const StyledField({
     this.type = TextInputType.text,
+    this.lines,
     this.keypad = FieldKeypad.letters,
     this.value,
     this.leftToRight = false,
@@ -641,6 +778,7 @@ class StyledField extends Widget {
     this.required = false,
     this.readOnly = false,
     this.disabled = false,
+    this.maxLength,
     this.clearable = false,
     this.tabIndex,
     this.onChanged,
@@ -651,8 +789,78 @@ class StyledField extends Widget {
     this.onTap,
     this.styles = const [],
     this.placeholderStyle,
+    this.groups = const [],
     super.key,
-  }) : assert(!clearable || type == TextInputType.search);
+  }) : assert(!clearable || type == TextInputType.search),
+       assert(
+         lines == null || type == TextInputType.text,
+         'Only a plain text goes over several lines.',
+       ),
+       assert(lines == null || lines > 0, 'A field shows at least one line.'),
+       assert(
+         maxLength == null || maxLength > 0,
+         'A field takes at least one letter.',
+       );
+}
+
+/// One line of a [StyledSelect].
+@immutable
+class SelectItem {
+  final String value;
+
+  /// What the reader sees, or null for [value].
+  final String? text;
+  final bool disabled;
+  const SelectItem(this.value, {this.text, this.disabled = false});
+  @override
+  bool operator ==(Object other) =>
+      other is SelectItem &&
+      value == other.value &&
+      text == other.text &&
+      disabled == other.disabled;
+  @override
+  int get hashCode => Object.hash(value, text, disabled);
+}
+
+/// Chooses one of several in the list of the platform, which looks and works
+/// as its readers know it.
+///
+/// The control has no look of its own. To give the chosen value another one,
+/// put it over the box that shows it, as large as that and with an opacity
+/// of 0. The keyboard and screen readers still find it there.
+class StyledSelect extends Widget {
+  final List<SelectItem> items;
+
+  /// What the list shows until the app gives another one, whatever the reader
+  /// picks. Null where nothing is chosen yet. Then it begins with
+  /// [placeholder].
+  final String? value;
+  final String placeholder;
+  final ValueChanged<String>? onChanged;
+  final String? name, id;
+  final BoxSemantics semantics;
+  final bool disabled;
+  final int? tabIndex;
+  final ValueChanged<bool>? onFocus;
+  final List<BoxStyle> styles;
+
+  /// As in [StyledBox].
+  final List<String> groups;
+  const StyledSelect({
+    required this.items,
+    required this.value,
+    this.placeholder = '',
+    this.onChanged,
+    this.name,
+    this.id,
+    this.semantics = const BoxSemantics(),
+    this.disabled = false,
+    this.tabIndex,
+    this.onFocus,
+    this.styles = const [],
+    this.groups = const [],
+    super.key,
+  });
 }
 
 /// Bare text in the look of the [StyledBox] around it.
@@ -662,14 +870,29 @@ class TextRun extends Widget {
 }
 
 /// The colors of the bars of a page that scrolls.
+@immutable
 class PageScrollbar {
   final Color thumb, track;
   final bool thin;
+
+  /// Leaves the room of the bar free on a page that does not scroll, so that
+  /// nothing moves aside once it does.
+  final bool keepsRoom;
   const PageScrollbar({
     required this.thumb,
     this.track = const Color(0x00000000),
     this.thin = true,
+    this.keepsRoom = false,
   });
+  @override
+  bool operator ==(Object other) =>
+      other is PageScrollbar &&
+      thumb == other.thumb &&
+      track == other.track &&
+      thin == other.thin &&
+      keepsRoom == other.keepsRoom;
+  @override
+  int get hashCode => Object.hash(thumb, track, thin, keepsRoom);
 }
 
 /// The root of an app that is built from [StyledBox] and has no [Theme]. Its
@@ -688,8 +911,14 @@ class StyledPage extends Widget {
   /// Whether controls that the platform draws are the dark ones.
   final bool dark;
 
-  /// Space that a link to a place on the page leaves above it.
+  /// Space that a link to a place on the page leaves above it. The
+  /// [BoxStyle.scrollPadding] of [style] does the same for every side, and can
+  /// change with the window.
   final double scrollInset;
+
+  /// Leaves out the [BoxStyle.transitions] of all boxes for a reader who asks
+  /// for less motion.
+  final bool sparesMotion;
 
   /// Follows the keys that no box on the page has used.
   final KeyHandler? onKey;
@@ -705,6 +934,7 @@ class StyledPage extends Widget {
     this.scrollbar,
     this.dark = false,
     this.scrollInset = 0,
+    this.sparesMotion = false,
     this.onKey,
     this.routes,
     super.key,
