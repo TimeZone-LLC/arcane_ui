@@ -6,7 +6,7 @@ These examples use Dart 3.13.7 and Flutter 3.47.9. Install Flutter and put its `
 
 ```sh
 dart pub global activate jaspr_cli 0.23.5
-dart pub global activate arcane_ui_cli 0.7.0
+dart pub global activate arcane_ui_cli 0.7.1
 arcane doctor
 arcane create reading_room
 cd reading_room
@@ -329,6 +329,7 @@ Put messages, questions and dialogs into `WorkPage.overlays`. A toast answers an
 | `WorkList`, `WorkLongList` | Rows to select, rename, reorder and drop; from about 200 rows use the long one |
 | `WorkOrder` | Settings that open in place and change their order |
 | `WorkGroup`, `WorkProperty` | Settings with a name, a problem, a tip and a reset |
+| `WorkColumns` | Groups of settings in two columns on a wide page |
 | `WorkNumber`, `WorkColor`, `WorkChoice`, `WorkText`, `WorkSuggest`, `WorkCode` | Fields for settings and files |
 | `WorkLoading`, `WorkEmpty`, `WorkProgress` | What a pane shows before, instead of and during work |
 | `WorkSplit`, `WorkPopover`, `WorkDrop` | A movable line between two parts, settings behind a button, files dropped on the page |

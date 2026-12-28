@@ -10,6 +10,7 @@ export 'package:arcane_ui/src/workbench/color.dart'
     show WorkColor, WorkColorWords, WorkSwatch;
 export 'package:arcane_ui/src/workbench/coloring.dart' hide CodeLines;
 export 'package:arcane_ui/src/workbench/colors.dart';
+export 'package:arcane_ui/src/workbench/columns.dart';
 export 'package:arcane_ui/src/workbench/drop.dart' show WorkDrop;
 export 'package:arcane_ui/src/workbench/field_styles.dart'
     show FieldLook, FieldStyles;

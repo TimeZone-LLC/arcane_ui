@@ -50,6 +50,10 @@ class WorkTabs<T> extends StatefulWidget {
   /// As tall as the bar around them, so the line lies on that of the bar.
   final double height;
 
+  /// Shares the whole width of the line between the tabs. Without room for all
+  /// of them it scrolls as before.
+  final bool fills;
+
   /// The button that closes the tab with that name.
   final String Function(String name) closeLabel;
   const WorkTabs({
@@ -59,6 +63,7 @@ class WorkTabs<T> extends StatefulWidget {
     required this.selected,
     required this.onSelected,
     this.height = WorkSize.header - 1,
+    this.fills = false,
     this.closeLabel = _closes,
     super.key,
   });
@@ -145,6 +150,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
   }
 
   static const String _group = 'work-tab';
+  static const BoxStyle _whole = BoxStyle(grow: 1);
   static const BoxStyle _line = BoxStyle(
     display: BoxDisplay.flex,
     align: BoxAlign.end,
@@ -162,6 +168,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
     minWidth: Length.zero,
     on: [BoxOn(BoxWhen.coarsePointer, BoxStyle(minHeight: Length.px(44)))],
   );
+  static const BoxStyle _shared = BoxStyle(grow: 1);
   static const BoxStyle _press = BoxStyle(
     display: BoxDisplay.flex,
     align: BoxAlign.center,
@@ -177,6 +184,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
       ),
     ],
   );
+  static const BoxStyle _middle = BoxStyle(grow: 1, justify: BoxAlign.center);
   static const BoxStyle _closesRight = BoxStyle(
     padding: Insets.only(right: Length.px(2)),
   );
@@ -237,6 +245,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
       ),
       styles: [
         _press,
+        if (widget.fills) _middle,
         if (tab.onClose != null) mirrored ? _closesLeft : _closesRight,
         if (reason != null) _off,
       ],
@@ -268,6 +277,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
       semantics: BoxSemantics(role: BoxRole.tabList, label: widget.label),
       styles: [
         _line,
+        if (widget.fills) _whole,
         // A box that scrolls gives way to nothing in a full column.
         BoxStyle(
           minHeight: Length.px(widget.height),
@@ -289,6 +299,7 @@ class _WorkTabsState<T> extends State<WorkTabs<T>> {
             groups: const [_group],
             styles: [
               _tab,
+              if (widget.fills) _shared,
               BoxStyle(
                 height: WorkSize.grown(widget.height),
                 color: tab.disabledBecause != null
