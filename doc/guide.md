@@ -6,7 +6,7 @@ These examples use Dart 3.13.7 and Flutter 3.47.9. Install Flutter and put its `
 
 ```sh
 dart pub global activate jaspr_cli 0.23.5
-dart pub global activate arcane_ui_cli 0.8.0
+dart pub global activate arcane_ui_cli 0.8.1
 arcane doctor
 arcane create reading_room
 cd reading_room
@@ -191,6 +191,21 @@ Widget page(Widget content) => StyledPage(
   child: content,
 );
 ```
+
+For a light and a dark page, give a color its two values once. `DuoColor` takes the light one first, and `dark` on the page chooses. Styles stay constant, and everything from borders to drawings follows.
+
+```dart
+const DuoColor paper = DuoColor(0xfffbf8f2, 0xff161412);
+const DuoColor words = DuoColor(0xff1d1a16, 0xfff1ece4);
+
+Widget page(Widget content, {required bool dark}) => StyledPage(
+  dark: dark,
+  style: const BoxStyle(background: paper, color: words),
+  child: content,
+);
+```
+
+`PictureFill` has a `dark` picture of its own for the same page. Without one it shows the first picture in both.
 
 A box with a `container` lends its size to the boxes inside: `Length.cqw` and `Length.cqh` are shares of it, and `BoxWhen.boxAtLeast` and `BoxWhen.boxAtMost` follow it. `before` and `after` draw a line or a sign that belongs to the look and not to the text. `clip` cuts a box to a shape and `blend` mixes it with what lies behind it.
 

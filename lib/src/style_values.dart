@@ -605,13 +605,22 @@ final class RadialFill extends BoxFill {
 
 final class PictureFill extends BoxFill {
   final String source;
-  const PictureFill(this.source, {FillPlace place = const FillPlace()})
-    : super(place);
+
+  /// Takes the place of [source] on a page whose `StyledPage.dark` is set.
+  final String? dark;
+  const PictureFill(
+    this.source, {
+    this.dark,
+    FillPlace place = const FillPlace(),
+  }) : super(place);
   @override
   bool operator ==(Object other) =>
-      other is PictureFill && source == other.source && place == other.place;
+      other is PictureFill &&
+      source == other.source &&
+      dark == other.dark &&
+      place == other.place;
   @override
-  int get hashCode => Object.hash(source, place);
+  int get hashCode => Object.hash(source, dark, place);
 }
 
 /// A line drawing, like a [StyledDrawing] behind the content of a box.

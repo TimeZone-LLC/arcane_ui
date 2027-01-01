@@ -908,7 +908,8 @@ class StyledPage extends Widget {
   final BoxStyle? focus;
   final PageScrollbar? scrollbar;
 
-  /// Whether controls that the platform draws are the dark ones.
+  /// Whether the page is a dark one. Controls that the platform draws are dark
+  /// then, and each [DuoColor] and [PictureFill] has its second value.
   final bool dark;
 
   /// Space that a link to a place on the page leaves above it. The
